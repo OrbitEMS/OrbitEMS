@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}শিক্ষক সম্পাদনা | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    return {
+        classSubjects: {{ class_subjects_names|tojson }},
+        classSections: {{ class_sections|tojson }},
+        classItems: {{ class_subjects_names.keys()|list|tojson }}.map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        assign: Vue.reactive({ class_name: '', section: 'ALL', subject_name: '' }),
+        isActive: Vue.ref({{ 'false' if teacher.is_active is sameas false else 'true' }})
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+<div style="max-width: 860px; margin: 0 auto;">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">শিক্ষকের তথ্য ও অনুমতি</h1>
+            <p class="page-sub">শিক্ষক আইডি <strong v-pre>{{ teacher.teacher_id }}</strong></p>
+        </div>
+        <v-btn href="/admin/teachers" variant="text" prepend-icon="mdi-arrow-left">সব শিক্ষক</v-btn>
+    </div>
+
+    <v-card class="mb-6">
+        <form method="POST" action="/admin/teacher/edit/{{ teacher.teacher_id }}">
+            {{ csrf }}
+            <div class="card-head"><h2><v-icon icon="mdi-account-edit-outline" color="primary"></v-icon> প্রোফাইল</h2></div>
+            <div class="pa-6">
+                <v-row>
+                    <v-col cols="12" md="6"><v-text-field name="name" label="পূর্ণ নাম" model-value="{{ teacher.name }}" prepend-inner-icon="mdi-account-outline" maxlength="80" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field name="phone" label="ফোন নম্বর" model-value="{{ teacher.phone }}" prepend-inner-icon="mdi-phone-outline" maxlength="30" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field type="password" name="password" label="নতুন পাসওয়ার্ড" minlength="6" placeholder="বর্তমান পাসওয়ার্ড রাখতে ফাঁকা রাখুন" prepend-inner-icon="mdi-lock-outline" autocomplete="new-password" hint="বদলাতে চাইলে তবেই লিখুন" persistent-hint></v-text-field></v-col>
+                    <v-col cols="12" md="6">
+                        <v-switch v-model="isActive" color="primary" label="অ্যাকাউন্ট সক্রিয় (বন্ধ করলে শিক্ষক লগইন করতে পারবেন না)" hide-details></v-switch>
+                        <input type="hidden" name="is_active" :value="isActive ? '1' : '0'">
+                    </v-col>
+                </v-row>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-content-save-outline">তথ্য হালনাগাদ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+
+    <v-card class="mb-6">
+        <div class="card-head"><h2><v-icon icon="mdi-shield-key-outline" color="primary"></v-icon> নম্বর দেওয়ার অনুমতি (শ্রেণি, শাখা, বিষয়)</h2></div>
+        <div class="pa-5">
+            {% for assign in teacher.assignments %}
+            <form method="POST" action="/admin/teacher/delete-assignment" class="d-inline-block mr-1 my-1">
+                {{ csrf }}
+                <input type="hidden" name="next" value="/admin/teacher/edit/{{ teacher.teacher_id }}">
+                <input type="hidden" name="teacher_id" value="{{ teacher.teacher_id }}">
+                <input type="hidden" name="class_name" value="{{ assign.class_name }}">
+                <input type="hidden" name="section" value="{{ assign.section or '' }}">
+                <input type="hidden" name="subject_name" value="{{ assign.subject_name }}">
+                <v-chip size="small" label color="primary" variant="tonal">
+                    <span>শ্রেণি <span v-pre>{{ assign.class_name }}</span>{% if assign.section %} &middot; <span v-pre>{{ assign.section }}</span> শাখা{% elif class_sections.get(assign.class_name) %} &middot; সব শাখা{% endif %} &middot; <span v-pre>{{ assign.subject_name }}</span></span>
+                    <v-btn type="submit" icon="mdi-close" variant="text" size="x-small" density="compact" class="ml-1" aria-label="বাতিল করুন"><v-icon icon="mdi-close" size="14"></v-icon></v-btn>
+                </v-chip>
+            </form>
+            {% else %}
+            <span class="text-medium-emphasis text-caption">কোনো সক্রিয় বরাদ্দ নেই</span>
+            {% endfor %}
+        </div>
+        <v-divider></v-divider>
+        <form method="POST" action="/admin/teachers" class="pa-5">
+            {{ csrf }}
+            <input type="hidden" name="add_assignment" value="1">
+            <input type="hidden" name="next" value="/admin/teacher/edit/{{ teacher.teacher_id }}">
+            <input type="hidden" name="teacher_id" value="{{ teacher.teacher_id }}">
+            <v-row dense align="center">
+                <v-col cols="12" sm="3"><v-select v-model="assign.class_name" :items="classItems" label="শ্রেণি" density="comfortable" hide-details @update:model-value="assign.section = 'ALL'; assign.subject_name = ''"></v-select></v-col>
+                <v-col cols="12" sm="3"><v-select v-model="assign.section" label="শাখা" density="comfortable" hide-details :disabled="!(classSections[assign.class_name] || []).length"
+                          :items="[{ title: 'সব শাখা', value: 'ALL' }].concat((classSections[assign.class_name] || []).map(function (x) { return { title: x + ' শাখা', value: x }; }))"></v-select></v-col>
+                <v-col cols="12" sm="4"><v-select v-model="assign.subject_name" :items="classSubjects[assign.class_name] || []" label="বিষয়" density="comfortable" hide-details :disabled="!assign.class_name"></v-select></v-col>
+                <v-col cols="12" sm="2"><v-btn type="submit" color="primary" variant="flat" block :disabled="!assign.class_name || !assign.subject_name">যোগ করুন</v-btn></v-col>
+            </v-row>
+            <input type="hidden" name="class_name" :value="assign.class_name">
+            <input type="hidden" name="section" :value="assign.section === 'ALL' ? '' : assign.section">
+            <input type="hidden" name="subject_name" :value="assign.subject_name">
+        </form>
+    </v-card>
+
+    <v-card>
+        <div class="card-head"><h2><v-icon icon="mdi-delete-outline" color="error"></v-icon> শিক্ষক মুছুন</h2></div>
+        <form method="POST" action="/admin/teacher/delete/{{ teacher.teacher_id }}" class="pa-5 d-flex flex-wrap align-center justify-space-between ga-3" onsubmit="return confirm('এই শিক্ষককে স্থায়ীভাবে মুছে ফেলবেন?');">
+            {{ csrf }}
+            <span class="text-body-2 text-medium-emphasis">অ্যাকাউন্ট ও অনুমতি মুছে যাবে; তাঁর দেওয়া নম্বর থেকে যাবে। সাময়িকভাবে বন্ধ করতে উপরের সুইচ ব্যবহার করুন।</span>
+            <v-btn type="submit" color="error" variant="tonal" prepend-icon="mdi-delete-outline">মুছে ফেলুন</v-btn>
+        </form>
+    </v-card>
+</div>
+{% endblock %}

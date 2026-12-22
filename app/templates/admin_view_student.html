@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}শিক্ষার্থীর প্রোফাইল | OrbitEms{% endblock %}
+{% block content %}
+{% from "_macros.html" import exam_results %}
+{% set status_bn = {'Active': 'সক্রিয়', 'Inactive': 'নিষ্ক্রিয়'} %}
+<div style="max-width: 1000px; margin: 0 auto;">
+
+    <div class="page-header">
+        <v-btn href="/admin/students" variant="text" prepend-icon="mdi-arrow-left">শিক্ষার্থী তালিকায় ফিরুন</v-btn>
+        <v-btn href="/admin/admit-card/{{ student.student_id }}" target="_blank" color="primary" variant="flat" prepend-icon="mdi-printer-outline">প্রবেশপত্র প্রিন্ট করুন</v-btn>
+    </div>
+
+    <v-card class="mb-6">
+        <div class="card-head">
+            <h2><v-icon icon="mdi-account-details-outline" color="primary"></v-icon> শিক্ষার্থীর প্রোফাইল</h2>
+            <v-chip label size="small" variant="tonal" color="{{ 'success' if student.status == 'Active' else 'secondary' }}"><span>{{ status_bn.get(student.status, student.status) }}</span></v-chip>
+        </div>
+        <div class="pa-6">
+            <div class="d-flex align-center ga-4 mb-6">
+                <v-avatar color="primary" variant="tonal" size="56"><v-icon icon="mdi-account-school-outline" size="30"></v-icon></v-avatar>
+                <div>
+                    <h1 class="page-title text-uppercase" v-pre>{{ student.name }}</h1>
+                    <div class="page-sub">শিক্ষার্থী আইডি <strong v-pre>{{ student.student_id }}</strong></div>
+                </div>
+            </div>
+            <v-row>
+                <v-col cols="12" md="6">
+                    <dl class="kv">
+                        <dt><v-icon icon="mdi-google-classroom" size="18"></v-icon> শ্রেণি</dt>
+                        <dd>শ্রেণি <span v-pre>{{ student.current_class }}</span></dd>
+                        <dt><v-icon icon="mdi-shape-outline" size="18"></v-icon> বিভাগ</dt>
+                        <dd>{{ group_label(student.group) or '—' }}</dd>
+                        <dt><v-icon icon="mdi-shape-plus-outline" size="18"></v-icon> শাখা</dt>
+                        <dd v-pre>{{ student.section or '—' }}</dd>
+                        <dt><v-icon icon="mdi-phone-outline" size="18"></v-icon> ফোন</dt>
+                        <dd v-pre>{{ student.phone }}</dd>
+                        <dt><v-icon icon="mdi-book-plus-outline" size="18"></v-icon> ঐচ্ছিক বিষয়</dt>
+                        <dd v-pre>{{ student.optional_subject or '—' }}</dd>
+                    </dl>
+                </v-col>
+                <v-col cols="12" md="6">
+                    <dl class="kv">
+                        <dt><v-icon icon="mdi-cake-variant-outline" size="18"></v-icon> জন্ম তারিখ</dt>
+                        <dd v-pre>{{ student.dob }}</dd>
+                        <dt><v-icon icon="mdi-account-outline" size="18"></v-icon> পিতা</dt>
+                        <dd v-pre>{{ student.father_name }}</dd>
+                        <dt><v-icon icon="mdi-account-outline" size="18"></v-icon> মাতা</dt>
+                        <dd v-pre>{{ student.mother_name }}</dd>
+                    </dl>
+                </v-col>
+            </v-row>
+        </div>
+    </v-card>
+
+    <h2 class="section-title"><v-icon icon="mdi-history" color="primary"></v-icon> প্রকাশিত ফলাফলের ইতিহাস</h2>
+    {{ exam_results(exam_history, "এই শিক্ষার্থীর কোনো পরীক্ষার রেকর্ড পাওয়া যায়নি।", "/admin/result-sheet/" ~ student.student_id) }}
+
+</div>
+{% endblock %}

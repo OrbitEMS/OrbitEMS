@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}নম্বর এন্ট্রি | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    return {
+        classItems: [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        sectionItems: [{ title: 'সব শাখা', value: '' }].concat([{% for x in section_options %}{{ x|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (n) { return { title: 'শাখা ' + n, value: n }; })),
+        examItems: [{% for exam in available_exams %}{ title: {{ (exam.title ~ " (সাল " ~ exam.year ~ ")")|tojson }}, value: {{ exam.title|tojson }} }{% if not loop.last %},{% endif %}{% endfor %}],
+        subjectItems: [{% for subj in available_subjects %}{ title: {{ (subj.name ~ (" (ঐচ্ছিক)" if subj.is_optional else ""))|tojson }}, value: {{ subj.name|tojson }} }{% if not loop.last %},{% endif %}{% endfor %}],
+        locked: {{ 'true' if is_year_locked_for_teacher else 'false' }},
+        rangeRule: function (max) {
+            return function (v) {
+                if (v === '' || v === null || v === undefined) { return true; }
+                var n = Number(v);
+                return (Number.isInteger(n) && n >= 0 && n <= max) || ('০ থেকে ' + max + ' এর মধ্যে পূর্ণ সংখ্যা দিন');
+            };
+        }
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">নম্বর এন্ট্রি</h1>
+        <p class="page-sub">নম্বর দিতে বা হালনাগাদ করতে শ্রেণি, পরীক্ষা ও বিষয় নির্বাচন করুন</p>
+    </div>
+    {% if teacher %}
+    <v-chip label variant="tonal" color="primary" prepend-icon="mdi-account-tie-outline">লগইন করেছেন:&nbsp;<strong v-pre>{{ teacher.name }}</strong></v-chip>
+    {% endif %}
+</div>
+
+<v-card class="mb-6">
+    <div class="card-head"><h2><v-icon icon="mdi-filter-outline" color="primary"></v-icon> নির্বাচন</h2></div>
+    <div class="pa-5">
+        {% if teacher and not all_classes %}
+            <v-alert type="warning" variant="tonal">আপনাকে এখনো কোনো বিষয় বরাদ্দ করা হয়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।</v-alert>
+        {% else %}
+        <form method="GET" action="/marks-entry" id="selectionForm">
+            <v-row align="center">
+                <v-col cols="12" md="2">
+                    <ems-select name="class_name" label="১. শ্রেণি" icon="mdi-google-classroom" :items="classItems" :value='{{ (selected_class or '')|tojson }}' auto-submit required></ems-select>
+                </v-col>
+                {% if section_options %}
+                <v-col cols="12" md="2">
+                    <ems-select name="section" label="শাখা (ঐচ্ছিক)" icon="mdi-shape-outline" :items="sectionItems" :value='{{ selected_section|tojson }}'></ems-select>
+                </v-col>
+                {% endif %}
+                <v-col cols="12" md="3">
+                    <ems-select name="exam_title" label="২. পরীক্ষা" icon="mdi-clipboard-text-outline" :items="examItems" :value='{{ (selected_exam or '')|tojson }}' :disabled="{{ 'false' if selected_class else 'true' }}" required></ems-select>
+                </v-col>
+                <v-col cols="12" md="3">
+                    <ems-select name="subject_name" label="৩. বিষয়" icon="mdi-book-open-variant-outline" :items="subjectItems" :value='{{ (selected_subject or '')|tojson }}' :disabled="{{ 'false' if selected_class else 'true' }}" required></ems-select>
+                </v-col>
+                <v-col cols="12" md="2">
+                    <v-btn type="submit" color="primary" variant="flat" size="large" block prepend-icon="mdi-table-arrow-down" {% if not selected_class %}disabled{% endif %}>তালিকা দেখুন</v-btn>
+                </v-col>
+            </v-row>
+        </form>
+        {% endif %}
+    </div>
+</v-card>
+
+{% if is_year_locked_for_teacher %}
+<v-alert type="error" variant="tonal" icon="mdi-lock-outline" class="mb-6">
+    <strong>পুরনো রেকর্ড লক করা আছে।</strong> শিক্ষকগণ শুধুমাত্র চলতি ({{ editable_years[0] }}) বা আসন্ন ({{ editable_years[1] }}) শিক্ষাবর্ষের নম্বর দিতে ও সম্পাদনা করতে পারবেন। এই পরীক্ষার রেকর্ড শুধু দেখা যাবে।
+</v-alert>
+{% endif %}
+
+{% if selected_class and selected_exam and publication %}
+{% include "_publish_card.html" %}
+{% endif %}
+
+{% if selected_class and selected_subject and selected_exam %}
+    {% if class_students %}
+{% if my_sections %}
+<v-alert type="info" variant="tonal" icon="mdi-shape-outline" class="mb-4">
+    আপনি শুধু <strong>{{ my_sections|join(', ') }}</strong> শাখার শিক্ষার্থীদের নম্বর দিতে পারবেন।
+</v-alert>
+{% endif %}
+<form method="POST" action="/marks-entry">
+    {{ csrf }}
+    <input type="hidden" name="target_class" value="{{ selected_class }}">
+    <input type="hidden" name="exam_title" value="{{ selected_exam }}">
+    <input type="hidden" name="subject_name" value="{{ selected_subject }}">
+    <input type="hidden" name="section" value="{{ selected_section }}">
+    <input type="hidden" name="page" value="{{ pager.page }}">
+
+    <v-card>
+        <div class="card-head">
+            <div>
+                <h2><v-icon icon="mdi-clipboard-edit-outline" color="primary"></v-icon> <span v-pre>{{ selected_subject }}</span></h2>
+                <div class="page-sub"><span v-pre>{{ selected_exam }}</span> &middot; শ্রেণি <span v-pre>{{ selected_class }}</span></div>
+            </div>
+            <v-chip label variant="tonal" color="primary" prepend-icon="mdi-counter">পূর্ণমান&nbsp;<strong>{{ subject_meta.full_marks }}</strong></v-chip>
+        </div>
+
+        <div class="d-flex flex-wrap ga-2 px-5 py-3 align-center" style="border-bottom:1px solid var(--line)">
+            {% if subject_meta.is_optional %}<v-chip label size="small" color="warning" variant="tonal">ঐচ্ছিক বিষয় &middot; শুধু যারা এটি নিয়েছে</v-chip>{% endif %}
+            {% for c in subject_meta.components %}<v-chip label size="small" variant="tonal"><span v-pre>{{ c.label }}</span>&nbsp;<strong>{{ c.max }}</strong></v-chip>{% endfor %}
+            <span class="text-caption text-medium-emphasis">প্রতিটি ঘরে নির্দেশিত সর্বোচ্চ নম্বরের বেশি দেওয়া যাবে না। কাঠামো অ্যাডমিন &ldquo;বিষয়&rdquo; পাতা থেকে ঠিক করেন।</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="ems-table">
+                <thead>
+                    <tr>
+                        <th>শিক্ষার্থী আইডি</th>
+                        <th>শিক্ষার্থীর নাম</th>
+                        {% for c in subject_meta.components %}
+                        <th class="center"><span v-pre>{{ c.label }}</span> <span class="text-medium-emphasis">(সর্বোচ্চ {{ c.max }})</span></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in class_students %}
+                    {% set ex = existing.get(student.student_id, {}) %}
+                    <tr>
+                        <td class="strong" v-pre><input type="hidden" name="sid" value="{{ student.student_id }}">{{ student.student_id }}</td>
+                        <td v-pre>{{ student.name }}</td>
+                        {% for c in subject_meta.components %}
+                        <td class="center" style="min-width:150px"><v-text-field class="marks-input" type="number" min="0" max="{{ c.max }}" step="1" density="compact" name="part_{{ c.key }}_{{ student.student_id }}" model-value="{{ ex.get(c.key, 0) }}" :rules="[rangeRule({{ c.max }})]" :disabled="locked"></v-text-field></td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ render_pager(pager) }}
+        {% if pager.pages > 1 and not is_year_locked_for_teacher %}
+        <div class="px-4 pb-2 text-caption text-medium-emphasis">পাতা বদলানোর আগে &ldquo;সংরক্ষণ করুন&rdquo; চাপুন &mdash; শুধু এই পাতার নম্বর সংরক্ষিত হয়।</div>
+        {% endif %}
+
+        {% if not is_year_locked_for_teacher %}
+        <v-divider></v-divider>
+        <div class="d-flex justify-end pa-4">
+            <v-btn type="submit" color="primary" variant="flat" size="large" prepend-icon="mdi-content-save-check-outline">সংরক্ষণ ও প্রকাশ করুন</v-btn>
+        </div>
+        {% endif %}
+    </v-card>
+</form>
+    {% else %}
+<v-card>
+    <div class="empty-state">
+        <v-icon icon="mdi-account-off-outline" size="44"></v-icon>
+        <h3>কোনো শিক্ষার্থী নেই</h3>
+        {% if subject_meta.is_optional %}
+        <p>শ্রেণি <span v-pre>{{ selected_class }}</span>-এর কোনো সক্রিয় শিক্ষার্থী এই ঐচ্ছিক বিষয়টি নেয়নি। শিক্ষার্থীর সম্পাদনা পাতা থেকে বিষয়টি নির্বাচন করুন।</p>
+        {% else %}
+        <p>শ্রেণি <span v-pre>{{ selected_class }}</span>-এ কোনো সক্রিয় শিক্ষার্থী নেই।</p>
+        {% endif %}
+    </div>
+</v-card>
+    {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Orbit Ems{% endblock %}</title>
+    <link rel="icon" type="image/png" href="/static/orbit_ems.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/vuetify@3.7.5/dist/vuetify.min.css" rel="stylesheet">
+    <style>
+        [v-cloak] { display: none; }
+        body { font-family: 'Noto Serif Bengali', 'Kalpurush', 'SolaimanLipi', serif; line-height: 1.7; }
+        .v-application, .v-application *:not([class*="mdi"]) { font-family: 'Noto Serif Bengali', 'Kalpurush', 'SolaimanLipi', serif; }
+        .v-btn { text-transform: none; letter-spacing: 0; font-weight: 500; }
+        .v-field-label, .v-label, .v-list-item-title, .v-chip { letter-spacing: 0 !important; }
+        :root { --line: rgba(15, 27, 51, .12); --muted: rgba(15, 27, 51, .62); }
+
+        /* Page structure */
+        .ems-page { max-width: 1240px; padding: 28px 24px 56px; }
+        .page-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+        .page-title { font-size: 1.5rem; font-weight: 600; line-height: 1.5; margin: 0; }
+        .page-sub { color: var(--muted); font-size: .9rem; margin: 2px 0 0; }
+        .section-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+        .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        /* Drawer / brand */
+        .drawer-brand { display: flex; align-items: center; gap: 12px; padding: 20px 20px 12px; }
+        .brand-name { font-weight: 700; font-size: 1.05rem; line-height: 1.3; }
+        .brand-sub { font-size: .75rem; opacity: .7; }
+        .brand-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-weight: 700; }
+        .brand-logo { height: 40px; width: 40px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; flex: none; }
+        .brand-logo.sm { height: 76px; width: 76px; }
+        .login-logo { height: 76px; width: auto; max-width: 100%; object-fit: contain; }
+
+        /* Tables */
+        .table-wrap { overflow-x: auto; }
+        table.ems-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        .ems-table th { text-align: left; font-size: .8rem; font-weight: 600; color: var(--muted); background: rgba(15, 27, 51, .035); padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .ems-table td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+        .ems-table tbody tr:last-child td { border-bottom: 0; }
+        .ems-table tbody tr:hover { background: rgba(30, 58, 138, .035); }
+        .ems-table .center { text-align: center; }
+        .ems-table .right { text-align: right; white-space: nowrap; }
+        .ems-table .strong { font-weight: 600; }
+        .ems-table .empty { text-align: center; color: var(--muted); padding: 32px 16px; }
+        .row-actions { display: inline-flex; align-items: center; gap: 2px; }
+        .row-actions form { display: inline-flex; margin: 0; }
+
+        /* Cards and results */
+        .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+        .card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .empty-state { text-align: center; padding: 56px 24px; color: var(--muted); }
+        .empty-state .v-icon { opacity: .55; margin-bottom: 12px; }
+        .empty-state h3 { color: rgb(var(--v-theme-on-surface)); font-size: 1.05rem; font-weight: 600; margin: 0 0 4px; }
+        .empty-state p { margin: 0; font-size: .9rem; }
+
+        /* Key / value details */
+        dl.kv { display: grid; grid-template-columns: 150px 1fr; gap: 14px 16px; margin: 0; }
+        dl.kv dt { color: var(--muted); font-size: .85rem; display: flex; align-items: center; gap: 8px; }
+        dl.kv dd { margin: 0; font-weight: 500; }
+        @media (max-width: 600px) { dl.kv { grid-template-columns: 1fr; gap: 2px 0; } dl.kv dd { margin-bottom: 10px; } }
+
+        /* Notices */
+        .notice-body { white-space: pre-line; line-height: 1.8; }
+
+        /* Login */
+        .login-wrap { min-height: calc(100vh - 190px); display: flex; align-items: center; justify-content: center; }
+        .login-card { width: 100%; max-width: 420px; padding: 32px 28px 28px; }
+        .login-icon { display: flex; justify-content: center; margin-bottom: 16px; }
+
+        /* Toast notifications */
+        .toast-stack { position: fixed; top: 76px; right: 20px; z-index: 3000; width: min(400px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { pointer-events: auto; position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 14px 8px 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(15, 27, 51, .16); }
+        .toast-icon { color: var(--tc); margin-top: 2px; }
+        .toast-body { flex: 1; min-width: 0; }
+        .toast-title { font-weight: 700; font-size: .92rem; color: var(--tc); line-height: 1.5; }
+        .toast-text { font-size: .88rem; line-height: 1.65; color: rgba(15, 27, 51, .85); overflow-wrap: anywhere; }
+        .toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tc); opacity: .35; transform-origin: left; animation: toast-shrink linear forwards; }
+        @keyframes toast-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+        .toast-success { --tc: #15803D; } .toast-error { --tc: #B91C1C; } .toast-warning { --tc: #B45309; } .toast-info { --tc: #0369A1; }
+        .toast-enter-active, .toast-leave-active { transition: all .25s ease; }
+        .toast-enter-from { opacity: 0; transform: translateX(32px); }
+        .toast-leave-to { opacity: 0; transform: translateX(32px); }
+        @media (max-width: 600px) { .toast-stack { top: 68px; right: 16px; } }
+
+        /* Pagination */
+        .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--line); }
+        .pager-info { color: var(--muted); font-size: .85rem; }
+        .pager-links { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+        .pager-gap { padding: 0 6px; color: var(--muted); }
+
+        /* Marks */
+        .marks-input input { text-align: center; }
+
+        /* select helper: invisible input that makes native "required" validation work for v-select */
+        .ems-select { position: relative; }
+        .ems-select .req-proxy { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+    </style>
+</head>
+<body>
+{% set role_label = {'student': 'শিক্ষার্থী', 'teacher': 'শিক্ষক', 'admin': 'অ্যাডমিন'}.get(role) %}
+{% set alert_types = {'danger': 'error', 'error': 'error', 'success': 'success', 'warning': 'warning', 'info': 'info'} %}
+{% set flash_list = [] %}{% for category, message in flashes %}{% set _ = flash_list.append({'type': alert_types.get(category, 'info'), 'text': message}) %}{% endfor %}
+
+<div id="app" v-cloak>
+<v-app>
+
+    {% if role_label %}
+    <!-- পাশের নেভিগেশন (লগইন করা ব্যবহারকারী) -->
+    <v-navigation-drawer v-model="drawer" :temporary="!$vuetify.display.mdAndUp" width="264" color="#0F1B33" theme="dark">
+        <div class="drawer-brand">
+            <img src="/static/orbit_ems.png" alt="OrbitEms" class="brand-logo">
+            <div>
+                <div class="brand-name">{{ school.name }}</div>
+            </div>
+        </div>
+        <v-list nav density="comfortable" class="px-3 mt-2" color="primary">
+            <v-list-subheader class="text-caption">মেনু</v-list-subheader>
+            {% if role == 'student' %}
+            <v-list-item href="/" prepend-icon="mdi-chart-box-outline" title="আমার ফলাফল" :active="isActive('/') && path === '/'" rounded="lg"></v-list-item>
+            <v-list-item href="/notices" prepend-icon="mdi-bullhorn-outline" title="নোটিশ" :active="isActive('/notices')" rounded="lg"></v-list-item>
+            {% elif role == 'teacher' %}
+            <v-list-item href="/marks-entry" prepend-icon="mdi-clipboard-edit-outline" title="নম্বর এন্ট্রি" :active="isActive('/marks-entry')" rounded="lg"></v-list-item>
+            <v-list-item href="/notices" prepend-icon="mdi-bullhorn-outline" title="নোটিশ" :active="isActive('/notices')" rounded="lg"></v-list-item>
+            {% elif role == 'admin' %}
+            <v-list-item href="/admin/students" prepend-icon="mdi-account-school-outline" title="শিক্ষার্থী" :active="isActive('/admin/students') || isActive('/admin/student')" rounded="lg"></v-list-item>
+            <v-list-item href="/admin/admit-card-section" prepend-icon="mdi-card-account-details-outline" title="প্রবেশপত্র" :active="isActive('/admin/admit-card-section')" rounded="lg"></v-list-item>
+            <v-list-item href="/admin/teachers" prepend-icon="mdi-human-male-board" title="শিক্ষক" :active="isActive('/admin/teachers')" rounded="lg"></v-list-item>
+            <v-list-item href="/admin/results" prepend-icon="mdi-file-chart-outline" title="ফলাফল ও মার্কশিট" :active="isActive('/admin/results')" rounded="lg"></v-list-item>
+            <v-list-item href="/admin/subjects" prepend-icon="mdi-book-cog-outline" title="বিষয়" :active="isActive('/admin/subjects')" rounded="lg"></v-list-item>
+            <v-list-item href="/admin/audit-log" prepend-icon="mdi-history" title="নম্বর পরিবর্তনের ইতিহাস" :active="isActive('/admin/audit-log')" rounded="lg"></v-list-item>
+            <v-list-item href="/marks-entry" prepend-icon="mdi-clipboard-edit-outline" title="নম্বর এন্ট্রি" :active="isActive('/marks-entry')" rounded="lg"></v-list-item>
+            <v-list-item href="/notices" prepend-icon="mdi-bullhorn-outline" title="নোটিশ" :active="isActive('/notices')" rounded="lg"></v-list-item>
+            {% endif %}
+        </v-list>
+        <template v-slot:append>
+            <div class="pa-4">
+                <div class="d-flex align-center ga-3 mb-3">
+                    <v-avatar color="primary" variant="tonal" size="36"><v-icon icon="mdi-account-outline"></v-icon></v-avatar>
+                    <div>
+                        <div class="text-body-2 font-weight-medium">{{ role_label }}</div>
+                        <div class="text-caption" style="opacity:.6">লগইন করা আছে</div>
+                    </div>
+                </div>
+                <v-btn block variant="outlined" prepend-icon="mdi-logout" type="submit" form="logoutForm">লগআউট</v-btn>
+            </div>
+        </template>
+    </v-navigation-drawer>
+    {% endif %}
+
+    <!-- উপরের বার -->
+    <v-app-bar flat border color="surface" height="64">
+        {% if role_label %}
+        <v-app-bar-nav-icon class="d-md-none" @click="drawer = !drawer" aria-label="মেনু খুলুন"></v-app-bar-nav-icon>
+        <a href="/" class="brand-link d-md-none"><img src="/static/orbit_ems.png" alt="OrbitEms" class="brand-logo sm"></a>
+        <v-spacer></v-spacer>
+        <v-chip label variant="tonal" color="primary" prepend-icon="mdi-shield-account-outline" class="mr-2 d-none d-sm-inline-flex">{{ role_label }}</v-chip>
+
+        {% else %}
+        <div class="d-flex align-center px-4" style="width:100%">
+            <a href="/" class="brand-link"><img src="/static/orbit_ems.png" alt="OrbitEms" class="brand-logo sm"></a>
+            <v-spacer></v-spacer>
+            <v-btn href="/student/login" variant="text" prepend-icon="mdi-account-school-outline"><span class="d-none d-sm-inline">শিক্ষার্থী</span></v-btn>
+            <v-btn href="/teacher/login" variant="text" prepend-icon="mdi-human-male-board"><span class="d-none d-sm-inline">শিক্ষক</span></v-btn>
+            <v-btn href="/admin/login" variant="flat" color="primary" prepend-icon="mdi-shield-account-outline" class="ml-1"><span class="d-none d-sm-inline">অ্যাডমিন</span></v-btn>
+        </div>
+        {% endif %}
+    </v-app-bar>
+
+    <v-main>
+        <v-container fluid class="ems-page">
+
+            {% block content %}{% endblock %}
+
+        </v-container>
+    </v-main>
+
+    <transition-group name="toast" tag="div" class="toast-stack" aria-live="polite">
+        <div v-for="t in toasts" :key="t.id" class="toast" :class="'toast-' + t.type" role="alert">
+            <v-icon :icon="t.icon" size="22" class="toast-icon"></v-icon>
+            <div class="toast-body">
+                <div class="toast-title">[[ t.title ]]</div>
+                <div class="toast-text">[[ t.text ]]</div>
+            </div>
+            <v-btn icon="mdi-close" variant="text" size="x-small" density="comfortable" aria-label="বন্ধ করুন" @click="dismissToast(t.id)"></v-btn>
+            <div class="toast-bar" :style="{ animationDuration: t.ms + 'ms' }"></div>
+        </div>
+    </transition-group>
+
+    <v-dialog v-model="confirmState.open" max-width="440">
+        <v-card>
+            <v-card-title class="d-flex align-center ga-3 pt-5 px-6">
+                <v-icon icon="mdi-alert-circle-outline" color="error"></v-icon> অনুগ্রহ করে নিশ্চিত করুন
+            </v-card-title>
+            <v-card-text class="px-6">[[ confirmState.message ]]</v-card-text>
+            <v-card-actions class="px-6 pb-5">
+                <v-spacer></v-spacer>
+                <v-btn variant="text" @click="confirmState.open = false">বাতিল</v-btn>
+                <v-btn color="error" variant="flat" prepend-icon="mdi-delete-outline" @click="runConfirm">মুছুন</v-btn>
+            </v-card-actions>
+        </v-card>
+    </v-dialog>
+
+    <form method="POST" action="/logout" id="logoutForm" style="display:none">{{ csrf }}</form>
+
+</v-app>
+</div>
+
+<noscript><p style="padding:24px;font-family:serif">এই পোর্টাল ব্যবহার করতে JavaScript চালু থাকা প্রয়োজন।</p></noscript>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vuetify@3.7.5/dist/vuetify.min.js"></script>
+
+{% block scripts %}{% endblock %}
+
+<script>
+(function () {
+    var vuetify = Vuetify.createVuetify({
+        theme: {
+            defaultTheme: 'ems',
+            themes: {
+                ems: {
+                    dark: false,
+                    colors: {
+                        background: '#F4F6FA', surface: '#FFFFFF',
+                        primary: '#1E3A8A', secondary: '#475569',
+                        success: '#15803D', warning: '#B45309', error: '#B91C1C', info: '#0369A1'
+                    }
+                }
+            }
+        },
+        defaults: {
+            VTextField: { variant: 'outlined', density: 'comfortable', color: 'primary', hideDetails: 'auto' },
+            VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary', hideDetails: 'auto' },
+            VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary', hideDetails: 'auto' },
+            VCheckbox: { color: 'primary', hideDetails: true, density: 'comfortable' },
+            VBtn: { rounded: 'lg' },
+            VCard: { elevation: 0, border: true, rounded: 'lg' }
+        }
+    });
+
+    var app = Vue.createApp({
+        setup: function () {
+            var confirmState = Vue.reactive({ open: false, message: '', form: null });
+            var TOAST = {
+                success: { title: 'সফল হয়েছে', icon: 'mdi-check-circle-outline', ms: 5000 },
+                info: { title: 'তথ্য', icon: 'mdi-information-outline', ms: 5000 },
+                warning: { title: 'সতর্কতা', icon: 'mdi-alert-outline', ms: 8000 },
+                error: { title: 'সমস্যা হয়েছে', icon: 'mdi-alert-circle-outline', ms: 12000 }
+            };
+            var toasts = Vue.reactive([]);
+            function dismissToast(id) {
+                var i = toasts.findIndex(function (t) { return t.id === id; });
+                if (i > -1) { toasts.splice(i, 1); }
+            }
+            ({{ flash_list|tojson }}).forEach(function (f, n) {
+                var d = TOAST[f.type] || TOAST.info;
+                var t = { id: n + 1, type: TOAST[f.type] ? f.type : 'info', title: d.title, icon: d.icon, ms: d.ms, text: f.text };
+                toasts.push(t);
+                setTimeout(function () { dismissToast(t.id); }, d.ms);
+            });
+            var base = {
+                drawer: Vue.ref(null),
+                dialogs: Vue.reactive({}),
+                showPwd: Vue.ref(false),
+                confirmState: confirmState,
+                pub: Vue.reactive(Object.assign({ mode: 'now', at: '' }, window.EMS_PUB || {})),
+                toasts: toasts,
+                dismissToast: dismissToast,
+                path: location.pathname,
+                isActive: function (p) {
+                    var cur = location.pathname;
+                    return cur === p || cur.indexOf(p.replace(/\/$/, '') + '/') === 0;
+                },
+                askConfirm: function (e, message) {
+                    e.preventDefault();
+                    confirmState.message = message;
+                    confirmState.form = e.target;
+                    confirmState.open = true;
+                },
+                runConfirm: function () {
+                    var f = confirmState.form;
+                    confirmState.open = false;
+                    if (f) { f.submit(); }
+                }
+            };
+            var extra = (typeof window.EMS_PAGE === 'function') ? window.EMS_PAGE() : {};
+            return Object.assign(base, extra);
+        }
+    });
+
+    // Jinja2 owns the curly-brace delimiters, so Vue uses square brackets instead.
+    app.config.compilerOptions.delimiters = ['[[', ']]'];
+
+    // v-select that also submits its value with a normal HTML form (Vuetify's v-select has no native <select>).
+    app.component('EmsSelect', {
+        props: {
+            name: String, label: String, icon: String,
+            items: { type: Array, default: function () { return []; } },
+            value: { default: null },
+            required: Boolean, disabled: Boolean, autoSubmit: Boolean
+        },
+        data: function () { return { v: this.value }; },
+        watch: {
+            v: function () {
+                if (!this.autoSubmit) { return; }
+                var self = this;
+                this.$nextTick(function () {
+                    var form = self.$el.closest('form');
+                    if (form) { form.submit(); }
+                });
+            }
+        },
+        template:
+            '<div class="ems-select">' +
+            '<v-select v-model="v" :items="items" :label="label" :disabled="disabled" :prepend-inner-icon="icon"></v-select>' +
+            '<input v-if="!disabled" class="req-proxy" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" ' +
+            ':name="name" :value="v === null || v === undefined ? \'\' : v" :required="required">' +
+            '</div>'
+    });
+
+    app.use(vuetify);
+    app.mount('#app');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{# Shared <head> parts of every printable document (marksheet, admit card, result list):
+   the portal colour palette, the Bengali font stack and the screen toolbar.
+   Palette = the Vuetify theme in base.html: primary #1E3A8A, ink #0F1B33, secondary #475569,
+   success #15803D, warning #B45309, error #B91C1C, info #0369A1, background #F4F6FA. #}
+<link rel="icon" type="image/png" href="/static/orbit_ems.png">
+{% if not pdf %}
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+{% endif %}
+<style>
+{% for f in (local_fonts or []) %}
+@font-face { font-family: 'EMS Bengali'; src: url('/static/fonts/{{ f }}'); font-weight: {{ 700 if ('bold' in f|lower) else 400 }}; }
+{% endfor %}
+:root {
+    --primary: #1E3A8A; --ink: #0F1B33; --text: #111827; --muted: #475569; --line: #CBD5E1; --line-soft: #E2E8F0;
+    --bg: #F4F6FA; --tint: #EEF2FB; --zebra: #F8FAFC;
+    --success: #15803D; --warning: #B45309; --error: #B91C1C; --info: #0369A1;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45;
+       font-family: {% if local_fonts %}'EMS Bengali', {% endif %}'Noto Serif Bengali', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Lohit Bengali', 'FreeSerif', serif; }
+table { border-collapse: collapse; width: 100%; }
+.good { color: var(--success); } .bad { color: var(--error); } .warn { color: var(--warning); }
+
+/* screen toolbar (never printed) */
+.bar { max-width: 210mm; margin: 0 auto 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.bar a, .bar button { font: inherit; font-weight: 600; font-size: .88rem; padding: 8px 16px; border-radius: 8px; border: 1.5px solid var(--primary); background: #fff; color: var(--primary); text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.bar button { background: var(--primary); color: #fff; }
+.bar .count { color: var(--muted); font-size: .86rem; }
+.bar .pages { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.bar .pages a { padding: 5px 11px; font-size: .82rem; }
+.bar .pages a.cur { background: var(--primary); color: #fff; }
+.bar .pages .gap { color: var(--muted); padding: 0 4px; }
+.bar .pages a.off { opacity: .35; pointer-events: none; }
+.bar select { font: inherit; font-size: .88rem; padding: 7px 10px; border: 1.5px solid var(--primary); border-radius: 8px; color: var(--primary); background: #fff; }
+.screen-wrap { padding: 18px 12px 48px; overflow-x: auto; }
+@media print { .bar { display: none !important; } .screen-wrap { padding: 0; overflow: visible; } body { background: #fff; } }
+</style>

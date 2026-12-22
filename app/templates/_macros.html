@@ -1,0 +1,88 @@
+{# Shared building blocks. Anything that comes from the database is wrapped in v-pre
+   so a value containing [[ ]] can never be evaluated by Vue. #}
+
+{% macro exam_results(exam_history, empty_text, sheet_base=none) %}
+{% if exam_history %}
+    {% for exam_title, results in exam_history.items() %}
+    <v-card class="mb-4">
+        <div class="card-head">
+            <h2><v-icon icon="mdi-file-document-outline" color="primary"></v-icon><span v-pre>{{ exam_title }}</span></h2>
+            <div class="d-flex flex-wrap align-center ga-2">
+                {% if results.rank and results.rank.position %}
+                <v-chip label color="primary" variant="tonal" prepend-icon="mdi-trophy-outline" class="font-weight-bold">শ্রেণিতে অবস্থান&nbsp;{{ results.rank.position }}<span class="text-medium-emphasis">&nbsp;/&nbsp;{{ results.rank.class_total }}</span></v-chip>
+                {% endif %}
+                {% if results.rank and results.rank.section_position %}
+                <v-chip label color="primary" variant="tonal" prepend-icon="mdi-medal-outline" class="font-weight-bold">শাখায় অবস্থান&nbsp;{{ results.rank.section_position }}<span class="text-medium-emphasis">&nbsp;/&nbsp;{{ results.rank.section_total }}</span></v-chip>
+                {% endif %}
+                <v-chip label color="success" variant="tonal" prepend-icon="mdi-star-circle-outline" class="font-weight-bold">জিপিএ&nbsp;{{ "%.2f"|format(results.final_gpa) }}</v-chip>
+                {% if sheet_base %}
+                <v-btn href="{{ sheet_base }}?exam={{ exam_title|urlencode }}" target="_blank" size="small" variant="tonal" color="primary" prepend-icon="mdi-printer-outline">মার্কশিট</v-btn>
+                {% endif %}
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="ems-table">
+                <thead>
+                    <tr>
+                        <th>বিষয়</th>
+                        <th class="center">পূর্ণমান</th>
+                        <th class="center">প্রাপ্ত নম্বর</th>
+                        <th class="center">গ্রেড</th>
+                        <th class="center">গ্রেড পয়েন্ট</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for subj, info in results.subjects.items() %}
+                    <tr>
+                        <td class="strong"><span v-pre>{{ subj }}</span>{% set pl = parts_list(info) %}{% if pl|length > 1 %}<div class="text-caption text-medium-emphasis font-weight-regular">{% for p in pl %}<span v-pre>{{ p.label }}</span> <span class="{{ 'text-error' if p.low else '' }}">{{ p.got }}/{{ p.max }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}</div>{% endif %}</td>
+                        <td class="center">{{ info.full_marks }}</td>
+                        <td class="center strong">{{ info.obtained }}</td>
+                        <td class="center"><v-chip size="small" label variant="tonal" color="{{ 'error' if info.grade == 'F' else 'success' }}" class="font-weight-bold"><span v-pre>{{ info.grade }}</span></v-chip></td>
+                        <td class="center">{{ "%.2f"|format(info.gp) }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% if results.optional_subject %}
+                    {% set opt = results.optional_subject %}
+                    <tr>
+                        <td class="strong"><span v-pre>{{ opt.name }}</span> <v-chip size="x-small" label variant="tonal" color="warning">৪র্থ বিষয়</v-chip>{% set pl = parts_list(opt) %}{% if pl|length > 1 %}<div class="text-caption text-medium-emphasis font-weight-regular">{% for p in pl %}<span v-pre>{{ p.label }}</span> <span class="{{ 'text-error' if p.low else '' }}">{{ p.got }}/{{ p.max }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}</div>{% endif %}</td>
+                        <td class="center">{{ opt.full_marks }}</td>
+                        <td class="center strong">{{ opt.obtained }}</td>
+                        <td class="center"><v-chip size="small" label variant="tonal" color="{{ 'error' if opt.grade == 'F' else 'success' }}" class="font-weight-bold"><span v-pre>{{ opt.grade }}</span></v-chip></td>
+                        <td class="center">{{ "%.2f"|format(opt.gp) }}</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </v-card>
+    {% endfor %}
+{% else %}
+    <v-card>
+        <div class="empty-state">
+            <v-icon icon="mdi-file-search-outline" size="44"></v-icon>
+            <h3>এখনো কোনো ফলাফল নেই</h3>
+            <p>{{ empty_text }}</p>
+        </div>
+    </v-card>
+{% endif %}
+{% endmacro %}
+
+
+{# Page links for a list. `pg` comes from BaseHandler.paginate(); nothing is shown when everything fits on one page. #}
+{% macro render_pager(pg) %}
+{% if pg and pg.total > 0 %}
+<div class="pager">
+    <span class="pager-info">{{ pg.from }} &ndash; {{ pg.to }} &nbsp;/&nbsp; মোট {{ pg.total }}</span>
+    {% if pg.pages > 1 %}
+    <nav class="pager-links" aria-label="পাতা">
+        <v-btn {% if pg.prev %}href="{{ pg.prev }}"{% else %}disabled{% endif %} icon="mdi-chevron-left" size="small" variant="text" aria-label="আগের পাতা"></v-btn>
+        {% for l in pg.links %}
+            {% if l is none %}<span class="pager-gap">&hellip;</span>
+            {% else %}<v-btn href="{{ l.url }}" size="small" min-width="36" {% if l.current %}color="primary" variant="flat" aria-current="page"{% else %}variant="text"{% endif %}>{{ l.n }}</v-btn>{% endif %}
+        {% endfor %}
+        <v-btn {% if pg.next %}href="{{ pg.next }}"{% else %}disabled{% endif %} icon="mdi-chevron-right" size="small" variant="text" aria-label="পরের পাতা"></v-btn>
+    </nav>
+    {% endif %}
+</div>
+{% endif %}
+{% endmacro %}

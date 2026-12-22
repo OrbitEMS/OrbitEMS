@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}নম্বর পরিবর্তনের ইতিহাস | OrbitEms{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">নম্বর পরিবর্তনের ইতিহাস</h1>
+        <p class="page-sub">কে, কখন, কোন নম্বর বদলেছেন - সম্পূর্ণ ইতিহাস</p>
+    </div>
+</div>
+
+<v-card class="mb-4">
+    <form method="GET" action="/admin/audit-log" class="pa-4">
+        <v-row align="center" dense>
+            <v-col cols="12" md="6"><v-text-field name="q" label="অনুসন্ধান" placeholder="শিক্ষার্থী আইডি, পরিবর্তনকারী বা বিষয়" model-value="{{ search_query or '' }}" prepend-inner-icon="mdi-magnify" clearable hide-details density="comfortable"></v-text-field></v-col>
+            <v-col cols="12" md="4"><ems-select name="exam" label="পরীক্ষা" icon="mdi-filter-variant" :items='[{ title: "সব পরীক্ষা", value: "" }{% for e in exams %}, { title: {{ e|tojson }}, value: {{ e|tojson }} }{% endfor %}]' :value='{{ (selected_exam or "")|tojson }}'></ems-select></v-col>
+            <v-col cols="12" md="2"><v-btn type="submit" color="primary" variant="flat" block prepend-icon="mdi-magnify">খুঁজুন</v-btn></v-col>
+        </v-row>
+    </form>
+</v-card>
+
+<v-card>
+    <div class="table-wrap">
+        <table class="ems-table">
+            <thead>
+                <tr><th>সময়</th><th>শিক্ষার্থী</th><th>পরীক্ষা / বিষয়</th><th>আগের নম্বর</th><th>নতুন নম্বর</th><th>পরিবর্তনকারী</th></tr>
+            </thead>
+            <tbody>
+                {% for e in entries %}
+                <tr>
+                    <td class="text-no-wrap">{{ e.at_text }}</td>
+                    <td class="strong" v-pre>{{ e.student_id }}</td>
+                    <td><span v-pre>{{ e.exam_title }}</span><div class="text-caption text-medium-emphasis" v-pre>{{ e.subject_name }}</div></td>
+                    <td v-pre>{{ e.old_text }}</td>
+                    <td class="strong" v-pre>{{ e.new_text }}</td>
+                    <td><span v-pre>{{ e.changed_by }}</span> <v-chip size="x-small" label variant="tonal">{{ 'অ্যাডমিন' if e.role == 'admin' else 'শিক্ষক' }}</v-chip></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">কোনো পরিবর্তন পাওয়া যায়নি।</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {{ render_pager(pager) }}
+</v-card>
+{% endblock %}

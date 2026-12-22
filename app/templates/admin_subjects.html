@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}বিষয় | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    var presets = ['তত্ত্বীয়', 'এমসিকিউ', 'ব্যবহারিক', 'মৌখিক'];
+    var form = Vue.reactive({ orig: '', name: '', is_optional: false, group: '', alt_group: '', locked: false, comps: [] });
+    function total() { return form.comps.reduce(function (n, c) { return n + (parseInt(c.max, 10) || 0); }, 0); }
+    return {
+        classItems: [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        form: form,
+        presets: presets,
+        formTotal: total,
+        templates: [
+            { title: 'শুধু নম্বর (১০০)', parts: [['নম্বর', 100]] },
+            { title: 'তত্ত্বীয় ৭০ + এমসিকিউ ৩০', parts: [['তত্ত্বীয়', 70], ['এমসিকিউ', 30]] },
+            { title: 'তত্ত্বীয় ৭৫ + ব্যবহারিক ২৫', parts: [['তত্ত্বীয়', 75], ['ব্যবহারিক', 25]] },
+            { title: 'তত্ত্বীয় ৫০ + এমসিকিউ ২৫ + ব্যবহারিক ২৫', parts: [['তত্ত্বীয়', 50], ['এমসিকিউ', 25], ['ব্যবহারিক', 25]] }
+        ],
+        applyTemplate: function (t) {
+            form.comps.splice(0, form.comps.length);
+            t.parts.forEach(function (p) { form.comps.push({ key: '', label: p[0], max: p[1], auto: false }); });
+        },
+        // The starting "নম্বর 100" row is only a placeholder: it disappears as soon as a real part is added.
+        addComp: function (label) {
+            if (label && form.comps.some(function (c) { return c.label === label; })) { return; }
+            for (var i = form.comps.length - 1; i >= 0; i--) { if (form.comps[i].auto) { form.comps.splice(i, 1); } }
+            if (form.comps.length >= 8) { return; }
+            form.comps.push({ key: '', label: label || '', max: '', auto: false });
+        },
+        touch: function (c) { c.auto = false; },
+        removeComp: function (i) { form.comps.splice(i, 1); },
+        openAdd: function (dialogs) {
+            Object.assign(form, { orig: '', name: '', is_optional: false, group: '', alt_group: '', comps: [{ key: '', label: 'নম্বর', max: 100, auto: true }] });
+            dialogs.subject = true;
+        },
+        openEdit: function (s, dialogs) {
+            Object.assign(form, {
+                orig: s.name, name: s.name, is_optional: !!s.is_optional, group: s.group || '', alt_group: s.alt_group || '',
+                comps: s.components.map(function (c) { return { key: c.key, label: c.label, max: c.max }; })
+            });
+            dialogs.subject = true;
+        },
+        subjectData: {{ subjects|tojson }}
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">বিষয়</h1>
+        <p class="page-sub">প্রতিটি শ্রেণির বিষয়ের নাম, পূর্ণমান ও নম্বর কাঠামো ঠিক করুন এবং কোনগুলো ঐচ্ছিক তা চিহ্নিত করুন</p>
+    </div>
+    <div class="page-actions">
+        <v-btn variant="tonal" color="primary" prepend-icon="mdi-plus-box-outline" @click="dialogs.cls = true">নতুন শ্রেণি</v-btn>
+        {% if selected_class %}
+        <v-btn variant="flat" color="primary" prepend-icon="mdi-book-plus-outline" @click="openAdd(dialogs)">বিষয় যোগ করুন</v-btn>
+        {% endif %}
+    </div>
+</div>
+
+{% if not all_classes %}
+<v-alert type="info" variant="tonal" border="start">এখনো কোনো শ্রেণি নেই। শুরু করতে &ldquo;নতুন শ্রেণি&rdquo; চাপুন।</v-alert>
+{% else %}
+<v-card class="mb-6">
+    <form method="GET" action="/admin/subjects" class="pa-5">
+        <v-row align="center">
+            <v-col cols="12" md="4">
+                <ems-select name="class_name" label="শ্রেণি" icon="mdi-google-classroom" :items="classItems" :value='{{ selected_class|tojson }}' auto-submit></ems-select>
+            </v-col>
+        </v-row>
+    </form>
+</v-card>
+
+<v-card>
+    <div class="card-head">
+        <h2><v-icon icon="mdi-book-open-variant-outline" color="primary"></v-icon> শ্রেণি <span v-pre>{{ selected_class }}</span> এর বিষয়</h2>
+        <v-chip label size="small" variant="tonal">{{ subjects|length }} টি বিষয়</v-chip>
+    </div>
+    <div class="table-wrap">
+        <table class="ems-table">
+            <thead>
+                <tr>
+                    <th>বিষয়ের নাম</th>
+                    <th class="center">পূর্ণমান</th>
+                    <th class="center">নম্বর কাঠামো</th>
+                    <th class="center">ধরন</th>
+                    <th class="right">কার্যক্রম</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in subjects %}
+                <tr>
+                    <td class="strong" v-pre>{{ s.name }}</td>
+                    <td class="center">{{ s.full_marks }}</td>
+                    <td class="center">
+                        {% for c in s.components %}<v-chip size="small" label variant="outlined" class="ma-1"><span v-pre>{{ c.label }}</span>&nbsp;<strong>{{ c.max }}</strong></v-chip>{% endfor %}
+                    </td>
+                    <td class="center">
+                        {% if s.is_optional %}<v-chip size="small" label color="warning" variant="tonal">ঐচ্ছিক</v-chip>{% elif s.alt_group %}<v-chip size="small" label color="info" variant="tonal">বিকল্প: <span v-pre>{{ s.alt_group }}</span></v-chip>{% else %}<v-chip size="small" label color="primary" variant="tonal">আবশ্যিক</v-chip>{% endif %}
+                        {% if s.group %}<v-chip size="small" label variant="outlined" class="ml-1">{{ {'Science': 'বিজ্ঞান', 'Arts': 'মানবিক', 'Commerce': 'ব্যবসায় শিক্ষা'}.get(s.group, s.group) }}</v-chip>{% endif %}
+                    </td>
+                    <td class="right">
+                        <span class="row-actions">
+                            <v-btn icon="mdi-pencil-outline" variant="text" size="small" aria-label="সম্পাদনা" @click="openEdit(subjectData[{{ loop.index0 }}], dialogs)"><v-icon icon="mdi-pencil-outline"></v-icon><v-tooltip activator="parent" location="top">সম্পাদনা</v-tooltip></v-btn>
+                            <form method="POST" action="/admin/subjects" class="d-inline" @submit='askConfirm($event, {{ ("\"" ~ s.name ~ "\" বিষয়টি মুছে ফেলবেন?")|tojson }})'>
+                                {{ csrf }}
+                                <input type="hidden" name="action" value="delete_subject">
+                                <input type="hidden" name="class_name" value="{{ selected_class }}">
+                                <input type="hidden" name="orig_name" value="{{ s.name }}">
+                                <v-btn type="submit" icon="mdi-delete-outline" variant="text" size="small" color="error" aria-label="মুছুন"><v-icon icon="mdi-delete-outline"></v-icon><v-tooltip activator="parent" location="top">মুছুন</v-tooltip></v-btn>
+                            </form>
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">এই শ্রেণিতে এখনো কোনো বিষয় নেই। &ldquo;বিষয় যোগ করুন&rdquo; চাপুন।</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</v-card>
+<v-card class="mt-6">
+    <div class="card-head">
+        <h2><v-icon icon="mdi-shape-plus-outline" color="primary"></v-icon> শ্রেণি <span v-pre>{{ selected_class }}</span> এর শাখা</h2>
+        <v-chip label size="small" variant="tonal">{{ sections|length }} টি শাখা</v-chip>
+    </div>
+    <div class="pa-5">
+        <div class="d-flex flex-wrap ga-2 mb-4">
+            {% for sec in sections %}
+            <form method="POST" action="/admin/subjects" class="d-inline-block" @submit='askConfirm($event, {{ ("শাখা " ~ sec ~ " মুছে ফেলবেন?")|tojson }})'>
+                {{ csrf }}
+                <input type="hidden" name="action" value="delete_section">
+                <input type="hidden" name="class_name" value="{{ selected_class }}">
+                <input type="hidden" name="section_name" value="{{ sec }}">
+                <v-chip label color="primary" variant="tonal" size="large"><span>শাখা <span v-pre>{{ sec }}</span> &middot; {{ section_counts.get(sec, 0) }} জন</span>
+                    <v-btn type="submit" icon="mdi-close" variant="text" size="x-small" density="compact" class="ml-1" aria-label="শাখা মুছুন"><v-icon icon="mdi-close" size="14"></v-icon></v-btn>
+                </v-chip>
+            </form>
+            {% else %}
+            <span class="text-medium-emphasis text-body-2">এই শ্রেণিতে কোনো শাখা নেই। শাখা না থাকলে শুধু শ্রেণিভিত্তিক অবস্থান হবে।</span>
+            {% endfor %}
+        </div>
+        <form method="POST" action="/admin/subjects" class="d-flex ga-2 align-start" style="max-width:420px">
+            {{ csrf }}
+            <input type="hidden" name="action" value="add_section">
+            <input type="hidden" name="class_name" value="{{ selected_class }}">
+            <v-text-field name="section_name" label="নতুন শাখার নাম (যেমন A, B, গোলাপ)" maxlength="20" required></v-text-field>
+            <v-btn type="submit" color="primary" variant="flat" size="large" prepend-icon="mdi-plus">যোগ করুন</v-btn>
+        </form>
+        <p class="text-caption text-medium-emphasis mt-3">শাখা যোগ করার পর শিক্ষার্থীর সম্পাদনা পাতা থেকে কোন শিক্ষার্থী কোন শাখায় তা নির্বাচন করুন। শাখা থাকলে ফলাফলে শাখাভিত্তিক অবস্থানও দেখানো হয়।</p>
+    </div>
+</v-card>
+<p class="page-sub mt-3">ঐচ্ছিক বিষয় কোন শিক্ষার্থী নিয়েছে তা শিক্ষার্থীর সম্পাদনা পাতা থেকে নির্বাচন করা হয়।</p>
+{% endif %}
+
+<!-- ডায়ালগ: বিষয় যোগ / সম্পাদনা -->
+<v-dialog v-model="dialogs.subject" max-width="600" persistent scrollable>
+    <v-card>
+        <form method="POST" action="/admin/subjects">
+            {{ csrf }}
+            <input type="hidden" name="action" value="save_subject">
+            <input type="hidden" name="class_name" value="{{ selected_class or '' }}">
+            <input type="hidden" name="orig_name" :value="form.orig">
+            <div class="card-head">
+                <h2><v-icon icon="mdi-book-plus-outline" color="primary"></v-icon> [[ form.orig ? 'বিষয় সম্পাদনা' : 'নতুন বিষয়' ]]</h2>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="বন্ধ করুন" @click="dialogs.subject = false"></v-btn>
+            </div>
+            <div class="pa-6">
+                <v-text-field name="name" label="বিষয়ের নাম" v-model="form.name" maxlength="80" class="mb-4" required></v-text-field>
+
+                <div class="d-flex align-center justify-space-between mb-2">
+                    <div class="font-weight-medium">নম্বর কাঠামো</div>
+                    <v-chip label color="primary" variant="flat" prepend-icon="mdi-sigma">মোট পূর্ণমান&nbsp;<strong>[[ formTotal() ]]</strong></v-chip>
+                </div>
+                <div class="text-caption text-medium-emphasis mb-3">যে যে অংশে নম্বর দেওয়া হবে সেগুলো যোগ করুন এবং প্রতিটির পূর্ণমান লিখুন। মোট পূর্ণমান অংশগুলোর যোগফল।</div>
+
+                <div v-for="(c, i) in form.comps" :key="i" class="d-flex ga-2 mb-2 align-start">
+                    <input type="hidden" name="comp_key" :value="c.key">
+                    <v-text-field name="comp_label" v-model="c.label" label="অংশের নাম" maxlength="30" style="flex:2" required @update:model-value="touch(c)"></v-text-field>
+                    <v-text-field type="number" name="comp_max" v-model="c.max" label="পূর্ণমান" min="1" max="1000" step="1" style="flex:1" required @update:model-value="touch(c)"></v-text-field>
+                    <v-btn icon="mdi-delete-outline" variant="text" color="error" :disabled="form.comps.length <= 1" aria-label="অংশ মুছুন" @click="removeComp(i)"></v-btn>
+                </div>
+                <div class="text-caption text-medium-emphasis mb-1">তৈরি কাঠামো বেছে নিন:</div>
+                <div class="d-flex flex-wrap ga-2 mb-3">
+                    <v-chip v-for="t in templates" :key="t.title" size="small" variant="outlined" color="primary" @click="applyTemplate(t)">[[ t.title ]]</v-chip>
+                </div>
+                <div class="text-caption text-medium-emphasis mb-1">অথবা অংশ যোগ করুন (শুরুর &ldquo;নম্বর&rdquo; ঘরটি নিজে থেকেই সরে যাবে):</div>
+                <div class="d-flex flex-wrap ga-2 mb-4 mt-1" v-if="form.comps.length < 8 || form.comps.some(function (c) { return c.auto; })">
+                    <v-chip v-for="p in presets" :key="p" size="small" variant="tonal" color="primary" prepend-icon="mdi-plus" @click="addComp(p)">[[ p ]]</v-chip>
+                    <v-chip size="small" variant="tonal" prepend-icon="mdi-plus" @click="addComp('')">অন্য অংশ</v-chip>
+                </div>
+
+                <v-select v-model="form.group" label="বিভাগ (৯ম–১২শ শ্রেণির জন্য)" prepend-inner-icon="mdi-shape-outline" density="comfortable"
+                          :items="[{ title: 'সব বিভাগের জন্য (সাধারণ)', value: '' }, { title: 'বিজ্ঞান', value: 'Science' }, { title: 'মানবিক', value: 'Arts' }, { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }]"
+                          hint="নির্দিষ্ট বিভাগ বাছলে শুধু সেই বিভাগের শিক্ষার্থীরা বিষয়টি পড়বে" persistent-hint class="mb-3"></v-select>
+                <input type="hidden" name="group" :value="form.group">
+                <v-text-field v-model="form.alt_group" name="alt_group" label="বিকল্প সেট (ঐচ্ছিক)" prepend-inner-icon="mdi-swap-horizontal" density="comfortable"
+                              placeholder="যেমন: জীববিজ্ঞান/উচ্চতর গণিত" maxlength="40"
+                              hint="একই নাম দেওয়া বিষয়গুলোর মধ্যে শিক্ষার্থী একটি আবশ্যিক নেয়, অন্যটি ৪র্থ বিষয় হয়" persistent-hint class="mb-3"></v-text-field>
+                <v-checkbox v-model="form.is_optional" label="ঐচ্ছিক (অতিরিক্ত) বিষয়" hide-details :disabled="!!form.alt_group"></v-checkbox>
+                <input type="hidden" name="is_optional" value="1" :disabled="!form.is_optional">
+                <div class="text-caption text-medium-emphasis mt-2" v-if="form.orig">নম্বর সংরক্ষিত থাকলে অংশ ও পূর্ণমান বদলানো যাবে না।</div>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn variant="text" @click="dialogs.subject = false">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-content-save-outline">সংরক্ষণ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</v-dialog>
+
+<!-- ডায়ালগ: নতুন শ্রেণি -->
+<v-dialog v-model="dialogs.cls" max-width="420" persistent>
+    <v-card>
+        <form method="POST" action="/admin/subjects">
+            {{ csrf }}
+            <input type="hidden" name="action" value="add_class">
+            <div class="card-head">
+                <h2><v-icon icon="mdi-plus-box-outline" color="primary"></v-icon> নতুন শ্রেণি</h2>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="বন্ধ করুন" @click="dialogs.cls = false"></v-btn>
+            </div>
+            <div class="pa-6"><v-text-field name="class_name" label="শ্রেণির নাম / নম্বর (যেমন 7)" maxlength="20" required></v-text-field></div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn variant="text" @click="dialogs.cls = false">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-check">যোগ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</v-dialog>
+{% endblock %}

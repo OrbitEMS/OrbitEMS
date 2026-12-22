@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ title }} - {{ exam.title if exam else '' }}</title>
+    {% include "_print_base.html" %}
+    <style>
+        /* ---------- the sheet: exactly one A4 page per student ---------- */
+        .sheet { position: relative; background: #fff; width: 210mm; height: 296mm; margin: 0 auto 18px; overflow: hidden; box-shadow: 0 6px 28px rgba(15, 27, 51, .14); page-break-after: always; break-after: page; }
+        .sheet:last-of-type { page-break-after: auto; break-after: auto; }
+        .frame { position: absolute; left: 6mm; right: 6mm; top: 6mm; bottom: 6mm; border: 1.6pt solid var(--primary); }
+        .frame::before { content: ""; position: absolute; left: 1.2mm; right: 1.2mm; top: 1.2mm; bottom: 1.2mm; border: .5pt solid var(--line); pointer-events: none; }
+        .body { position: absolute; left: 5mm; right: 5mm; top: 4mm; }
+        .wm { position: absolute; left: 0; right: 0; top: 95mm; text-align: center; opacity: .05; }
+        .wm img { width: 100mm; height: 100mm; object-fit: contain; }
+
+        .hdr td { vertical-align: middle; }
+        .hdr .logo { width: 22mm; }
+        .hdr .logo img { width: 19mm; height: 19mm; object-fit: contain; }
+        .hdr .mid { text-align: center; }
+        .hdr h1 { margin: 0; font-size: 21pt; line-height: 1.25; color: var(--primary); font-weight: 800; }
+        .hdr .tag { font-size: 9pt; color: var(--muted); font-weight: 600; }
+        .hdr .addr { font-size: 8.5pt; color: var(--muted); }
+        .hdr .serial { width: 38mm; font-size: 7.5pt; text-align: right; color: var(--muted); line-height: 1.55; }
+        .hdr .serial b { color: var(--ink); font-size: 8.5pt; }
+        .rule-line { height: 2.2pt; background: var(--primary); margin: 2.5mm 0 0; }
+
+        .title { margin: 3mm 0 3mm; text-align: center; }
+        .title .rb { display: inline-block; background: var(--primary); color: #fff; padding: 1mm 10mm; font-weight: 700; font-size: 11.5pt; letter-spacing: .5pt; border-radius: 1mm; }
+        .title .ex { margin-top: 1.2mm; font-weight: 700; font-size: 11pt; color: var(--ink); }
+        .title .ex span { color: var(--muted); font-weight: 500; font-size: 9.5pt; }
+
+        .info { margin-bottom: 3mm; font-size: 9.5pt; border: .6pt solid var(--line); }
+        .info td { padding: .9mm 2.2mm; border-bottom: .4pt solid var(--line-soft); }
+        .info tr:last-child td { border-bottom: 0; }
+        .info td.l { color: var(--muted); width: 20%; white-space: nowrap; background: var(--tint); font-size: 8.8pt; }
+        .info td.v { font-weight: 700; width: 30%; color: var(--ink); }
+
+        /* ---------- marks table: part split as shared columns; two-paper subjects as stacked sub-rows ---------- */
+        .marks { font-size: 9.5pt; margin-bottom: 3mm; }
+        .marks th, .marks td { border: .5pt solid var(--line); padding: 1.3mm 1.2mm; text-align: center; }
+        .marks thead th { background: var(--primary); color: #fff; font-weight: 600; font-size: 8.6pt; border-color: var(--primary); }
+        .marks thead tr.sub th { background: #2B4DA6; border-color: var(--primary); font-size: 8.2pt; }
+        .marks td.n { width: 7mm; color: var(--muted); }
+        .marks td.s { text-align: left; font-weight: 700; color: var(--ink); }
+        .marks td small { color: var(--muted); font-size: 7.4pt; }
+        .marks td.low { color: var(--error); font-weight: 700; background: #FEF2F2; }
+        .marks td.none { color: #94A3B8; }
+        .marks tbody tr.z td { background: var(--zebra); }
+        .marks tbody tr.z td.low { background: #FEF2F2; }
+        .marks td.p { text-align: left; padding-left: 3mm; color: var(--ink); font-weight: 600; white-space: nowrap; }
+        .marks tr.pp td { color: var(--ink); }
+        .marks tr.pt td { font-weight: 700; border-top: .8pt solid var(--primary); }
+        .marks tr.pt td.p { color: var(--primary); }
+        .marks tr.blk td { border-bottom: .8pt solid var(--primary); }
+        .marks td.blank { color: #CBD5E1; }
+        .marks tr.fail td { background: #FEF2F2 !important; }
+        .marks tr.fail td.s, .marks tr.fail td.g { color: var(--error); }
+        .marks tr.sec td { background: var(--tint) !important; text-align: left; font-weight: 700; font-size: 8.2pt; color: var(--primary); }
+        .marks tr.tot td { background: var(--tint) !important; font-weight: 800; color: var(--ink); border-top: 1.2pt solid var(--primary); }
+        .marks td.g { font-weight: 800; }
+        .marks td.hi { color: var(--muted); }
+        /* density: more subjects -> tighter rows, so the sheet always stays on one page */
+        .d0 .marks th, .d0 .marks td { padding: 2.1mm 1.2mm; } .d0 .info td { padding: 1.4mm 2.2mm; }
+        .d2 .marks { font-size: 9pt; } .d2 .marks th, .d2 .marks td { padding: .9mm 1mm; }
+        .d3 .marks { font-size: 8.6pt; } .d3 .marks th, .d3 .marks td { padding: .55mm 1mm; } .d3 .info td { padding: .6mm 2mm; }
+        .d4 .marks { font-size: 8.1pt; } .d4 .marks th, .d4 .marks td { padding: .25mm .8mm; } .d4 .info td { padding: .4mm 2mm; } .d4 .title { margin: 2mm 0; }
+
+        .sum { margin-bottom: 3mm; border: 1.2pt solid var(--primary); }
+        .sum td { text-align: center; padding: 1.3mm 1mm; border-right: .5pt solid var(--line); vertical-align: middle; }
+        .sum td:last-child { border-right: 0; }
+        .sum .k { font-size: 7.6pt; color: var(--muted); }
+        .sum .n { font-weight: 800; font-size: 11.5pt; line-height: 1.3; color: var(--ink); }
+        .sum .big { font-size: 14pt; color: var(--primary); }
+        .sum td.res { background: var(--tint); }
+
+        .meta { margin-bottom: 3mm; font-size: 8.8pt; }
+        .meta td { border: .5pt solid var(--line); padding: 1.2mm 2.2mm; vertical-align: top; }
+        .meta .t { color: var(--muted); font-size: 7.6pt; display: block; }
+        .meta b { font-size: 10pt; color: var(--ink); }
+        .meta b.bad { color: var(--error); }
+        .meta .fl { font-size: 8pt; color: var(--error); }
+        .incomplete { font-size: 8.8pt; border-left: 1.4mm solid var(--warning); background: #FFF7ED; color: #7C2D12; padding: 1.2mm 3mm; margin-bottom: 3mm; }
+
+        /* ---------- bottom block: scale, rule, signatures ---------- */
+        .bottom { position: absolute; left: 5mm; right: 5mm; bottom: 3.5mm; }
+        .scale { font-size: 8pt; margin-bottom: 1.2mm; }
+        .scale th, .scale td { border: .5pt solid var(--line); padding: .5mm 1mm; text-align: center; }
+        .scale th { background: var(--tint); color: var(--primary); }
+        .scale td.h { text-align: left; background: var(--tint); font-weight: 600; white-space: nowrap; }
+        .rule { font-size: 7.4pt; color: var(--muted); margin-bottom: 1mm; }
+        .sign { margin-top: 11mm; }
+        .sign td { width: 25%; text-align: center; padding: 0 3mm; font-size: 8.6pt; font-weight: 600; vertical-align: bottom; color: var(--ink); }
+        .sign td span { display: block; border-top: .7pt solid var(--ink); padding-top: .8mm; }
+        .foot { margin-top: 2.5mm; font-size: 7.4pt; color: var(--muted); border-top: .5pt dashed var(--line); padding-top: 1mm; }
+        .foot table td:last-child { text-align: right; }
+
+        @page { size: A4; margin: 0; }
+        @media print {
+            .sheet { box-shadow: none; margin: 0 auto; }
+        }
+    </style>
+</head>
+<body>
+{% set count_text = (pager.from ~ '–' ~ pager.to ~ ' নং মার্কশিট, মোট ' ~ sheet_total ~ 'টি') if pager else ('মোট ' ~ (sheet_total or sheets|length) ~ 'টি মার্কশিট') %}
+{% include "_print_bar.html" %}
+{# One subject = one main block. Two-paper subjects: main cells (no. + name) span a sub-row per paper and a
+   combined row at the end that carries the grade, GP and class highest. #}
+{% macro subject_block(no, name, info, highest, labels, wide, zebra) %}
+{% set lines = subject_lines(info, labels) %}
+{% for ln in lines %}
+<tr class="{{ 'fail' if info.grade == 'F' else '' }} {{ 'z' if zebra else '' }} {{ 'pp' if ln.kind == 'paper' else '' }} {{ 'pt' if ln.kind == 'total' else '' }} {{ 'blk' if loop.last and lines|length > 1 else '' }}">
+    {% if loop.first %}
+    <td class="n" rowspan="{{ lines|length }}">{{ no }}</td>
+    <td class="s" rowspan="{{ lines|length }}" {% if lines|length == 1 and wide %}colspan="2"{% endif %}>{{ name }}</td>
+    {% endif %}
+    {% if lines|length > 1 %}<td class="p">{{ ln.title }}</td>{% endif %}
+    <td>{{ ln.full }}</td>
+    {% for c in ln.cells %}{% if c %}<td class="{{ 'low' if c.low else '' }}">{{ c.got }}<small>/{{ c.max }}</small></td>{% else %}<td class="none">{{ '—' if ln.kind == 'single' else '' }}</td>{% endif %}{% endfor %}
+    <td>{% if ln.kind == 'paper' %}{{ ln.got }}{% else %}<b>{{ ln.got }}</b>{% endif %}</td>
+    {% if ln.kind == 'paper' %}
+    <td class="blank">&nbsp;</td><td class="blank">&nbsp;</td><td class="blank">&nbsp;</td>
+    {% else %}
+    <td class="hi">{{ highest.get(name, '—') }}</td>
+    <td class="g">{{ info.grade }}</td>
+    <td>{{ "%.2f"|format(info.gp) }}</td>
+    {% endif %}
+</tr>
+{% endfor %}
+{% endmacro %}
+<div class="screen-wrap">
+{% for r in sheets %}
+{% set st = r.student %}
+{% set e = r.entry %}
+{% set opt = e.optional_subject %}
+{# every processed subject of this student: compulsory + 4th #}
+{% set infos = [] %}
+{% for name, info, ptxt in r.subject_rows %}{% set _ = infos.append(info) %}{% endfor %}
+{% if opt %}{% set _ = infos.append(opt) %}{% endif %}
+{% set labels = marks_columns(infos) %}
+{% set pp = namespace(on=false, rows=0) %}
+{% for info in infos %}{% set n_lines = subject_lines(info, labels)|length %}{% if n_lines > 1 %}{% set pp.on = true %}{% endif %}{% set pp.rows = pp.rows + n_lines %}{% endfor %}
+{% set nrows = pp.rows + (1 if opt else 0) %}
+{% set density = 'd0' if nrows <= 8 else 'd1' if nrows <= 9 else ('d2' if nrows <= 12 else ('d3' if nrows <= 15 else 'd4')) %}
+{% set ncols = 7 + labels|length + (1 if pp.on else 0) %}
+
+{# student details: only what the student actually has #}
+{% set dob = (st.dob[8:10] ~ '-' ~ st.dob[5:7] ~ '-' ~ st.dob[0:4]) if (st.dob and st.dob|length == 10) else st.dob %}
+{% set details = [('শিক্ষার্থীর নাম', st.name), ('শিক্ষার্থী আইডি', st.student_id), ('পিতার নাম', st.father_name), ('শ্রেণি', st.current_class), ('মাতার নাম', st.mother_name)] %}
+{% if st.section %}{% set _ = details.append(('শাখা', st.section)) %}{% endif %}
+{% if st.roll %}{% set _ = details.append(('রোল নম্বর', st.roll)) %}{% endif %}
+{% if dob %}{% set _ = details.append(('জন্ম তারিখ', dob)) %}{% endif %}
+{% if group_label(st.group) %}{% set _ = details.append(('বিভাগ', group_label(st.group))) %}{% endif %}
+{% if opt %}{% set _ = details.append(('৪র্থ (অতিরিক্ত) বিষয়', opt.name)) %}{% endif %}
+
+{# result facts: shown only when they apply #}
+{% set facts = [] %}
+{% if r.position %}{% set _ = facts.append(('শ্রেণিতে অবস্থান', r.position ~ ' / ' ~ r.class_total, '')) %}{% endif %}
+{% if st.section and r.section_position %}{% set _ = facts.append(('শাখায় অবস্থান (শাখা ' ~ st.section ~ ')', r.section_position ~ ' / ' ~ r.section_total, '')) %}{% endif %}
+{% if r.failed_subjects %}{% set _ = facts.append(('অকৃতকার্য বিষয় (' ~ r.failed_subjects|length ~ 'টি)', r.failed_subjects|join(', '), 'bad')) %}{% endif %}
+{% if opt and opt.gp_above_2 %}{% set _ = facts.append(('৪র্থ বিষয়ের জিপি (২.০০-এর বেশি অংশ)', "%.2f"|format(opt.gp_above_2), '')) %}{% endif %}
+
+<div class="sheet {{ density }}">
+<div class="frame">
+    <div class="wm"><img src="/static/orbit_ems_512.png" alt=""></div>
+
+    <div class="body">
+    <table class="hdr"><tr>
+        <td class="logo"><img src="/static/orbit_ems.png" alt=""></td>
+        <td class="mid">
+            <h1>{{ school.name }}</h1>
+            {% if school.tagline %}<div class="tag">{{ school.tagline }}</div>{% endif %}
+            {% if school.address or school.eiin %}<div class="addr">{{ school.address }}{% if school.address and school.eiin %} &middot; {% endif %}{% if school.eiin %}EIIN: {{ school.eiin }}{% endif %}</div>{% endif %}
+        </td>
+        <td class="serial">
+            মার্কশিট নং<br><b>{{ st.student_id }}/{{ exam.year if exam else '' }}</b><br>
+            প্রকাশের তারিখ<br><b>{{ issued }}</b>
+        </td>
+    </tr></table>
+    <div class="rule-line"></div>
+
+    <div class="title">
+        <div class="rb">একাডেমিক ট্রান্সক্রিপ্ট</div>
+        <div class="ex">{{ exam.title if exam else '' }}{% if exam %} <span>(শিক্ষাবর্ষ {{ exam.year }})</span>{% endif %}</div>
+    </div>
+
+    <table class="info">
+        {% for pair in details|batch(2, ('', '')) %}
+        <tr>{% for k, v in pair %}<td class="l">{{ k }}</td><td class="v">{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+    </table>
+
+    <table class="marks">
+        <thead>
+            <tr>
+                <th rowspan="{{ 2 if labels else 1 }}" style="width:7mm">ক্র.</th>
+                <th rowspan="{{ 2 if labels else 1 }}" colspan="{{ 2 if pp.on else 1 }}" style="text-align:left">বিষয়</th>
+                <th rowspan="{{ 2 if labels else 1 }}">পূর্ণমান</th>
+                {% if labels %}<th colspan="{{ labels|length }}">নম্বরের বিভাজন (প্রাপ্ত / পূর্ণ)</th>{% endif %}
+                <th rowspan="{{ 2 if labels else 1 }}">মোট প্রাপ্ত</th>
+                <th rowspan="{{ 2 if labels else 1 }}" style="width:15mm">শ্রেণিতে সর্বোচ্চ</th>
+                <th rowspan="{{ 2 if labels else 1 }}">গ্রেড</th>
+                <th rowspan="{{ 2 if labels else 1 }}">জিপি</th>
+            </tr>
+            {% if labels %}<tr class="sub">{% for l in labels %}<th>{{ l }}</th>{% endfor %}</tr>{% endif %}
+        </thead>
+        <tbody>
+            {% for name, info, ptxt in r.subject_rows %}
+            {{ subject_block(loop.index, name, info, r.highest, labels, pp.on, loop.index is even) }}
+            {% endfor %}
+            {% if opt %}
+            <tr class="sec"><td colspan="{{ ncols }}">৪র্থ (অতিরিক্ত) বিষয় &mdash; জিপি ২.০০-এর বেশি অংশ মোট জিপিতে যোগ হয়</td></tr>
+            {{ subject_block(r.subject_rows|length + 1, opt.name, opt, r.highest, labels, pp.on, false) }}
+            {% endif %}
+            <tr class="tot">
+                <td colspan="{{ 3 if pp.on else 2 }}" style="text-align:right">সর্বমোট</td>
+                <td>{{ r.full_total }}</td>
+                {% if labels %}<td colspan="{{ labels|length }}"></td>{% endif %}
+                <td>{{ r.total }}</td><td></td><td colspan="2">{{ "%.2f"|format(r.percent) }}%</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {% if not r.complete %}<div class="incomplete">লক্ষ্য করুন: কিছু আবশ্যিক বিষয়ের নম্বর এখনো প্রবেশ করানো হয়নি, তাই ফলাফল অসম্পূর্ণ।</div>{% endif %}
+
+    <table class="sum"><tr>
+        <td><div class="k">মোট পূর্ণমান</div><div class="n">{{ r.full_total }}</div></td>
+        <td><div class="k">মোট প্রাপ্ত নম্বর</div><div class="n">{{ r.total }}</div></td>
+        {% if opt %}<td><div class="k">জিপিএ (৪র্থ বিষয় ছাড়া)</div><div class="n">{{ "%.2f"|format(e.gpa_without_additional) }}</div></td>{% endif %}
+        <td><div class="k">{{ 'জিপিএ (৪র্থ বিষয়সহ)' if opt else 'জিপিএ' }}</div><div class="n big">{{ "%.2f"|format(r.gpa) }}</div></td>
+        <td><div class="k">লেটার গ্রেড</div><div class="n big">{{ letter_for_gpa(r.gpa) if (r.complete and not r.failed) else 'F' }}</div></td>
+        <td class="res"><div class="k">ফলাফল</div>
+            <div class="n {{ 'bad' if r.failed else ('warn' if not r.complete else 'good') }}">{{ 'অনুত্তীর্ণ' if r.failed else ('অসম্পূর্ণ' if not r.complete else 'উত্তীর্ণ') }}</div></td>
+    </tr></table>
+
+    {% if facts %}
+    <table class="meta"><tr>
+        {% for label, value, cls in facts %}
+        <td><span class="t">{{ label }}</span><b class="{{ cls }}">{{ value }}</b></td>
+        {% endfor %}
+    </tr></table>
+    {% endif %}
+    </div>
+
+    <div class="bottom">
+        <table class="scale">
+            <tr><td class="h">গ্রেডিং পদ্ধতি</td>{% for g, rng, gp in grade_scale %}<th>{{ g }}</th>{% endfor %}</tr>
+            <tr><td class="h">প্রাপ্ত নম্বর (%)</td>{% for g, rng, gp in grade_scale %}<td>{{ rng }}</td>{% endfor %}</tr>
+            <tr><td class="h">গ্রেড পয়েন্ট</td>{% for g, rng, gp in grade_scale %}<td>{{ gp }}</td>{% endfor %}</tr>
+        </table>
+        <div class="rule">প্রতিটি বিষয়ে{% if labels or pp.on %} এবং বিষয়ের প্রতিটি অংশে{% endif %} ন্যূনতম ৩৩% নম্বর পেলে উত্তীর্ণ। কোনো আবশ্যিক বিষয়ে অকৃতকার্য হলে জিপিএ ০.০০ ধরা হয়।{% if opt %} ৪র্থ বিষয়ের জিপি ২.০০-এর বেশি অংশ মোট জিপিতে যোগ হয়; জিপিএ সর্বোচ্চ ৫.০০।{% endif %}</div>
+        <table class="sign"><tr>
+            <td><span>অভিভাবকের স্বাক্ষর</span></td><td><span>শ্রেণি শিক্ষক</span></td><td><span>পরীক্ষা নিয়ন্ত্রক</span></td><td><span>প্রধান শিক্ষক / অধ্যক্ষ</span></td>
+        </tr></table>
+        <div class="foot"><table><tr><td>এই মার্কশিটটি কম্পিউটারে প্রস্তুতকৃত।</td><td>{{ school.name }} &middot; {{ issued }}</td></tr></table></div>
+    </div>
+</div>
+</div>
+{% endfor %}
+</div>
+</body>
+</html>

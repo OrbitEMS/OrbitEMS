@@ -1,0 +1,26 @@
+{# Screen toolbar. Needs: back_url, pdf_url (optional), count_text; optional: pager, show_all, all_url, paged_url, exams, exam #}
+{% if not pdf %}
+<div class="bar">
+    <a href="{{ back_url }}"><span class="mdi mdi-arrow-left"></span> ফিরে যান</a>
+    <span class="count">{{ count_text }}</span>
+    {% if exams and exams|length > 1 %}
+    <select onchange="var u=new URL(location.href);u.searchParams.set('exam',this.value);u.searchParams.delete('page');location.href=u.toString()" aria-label="পরীক্ষা">
+        {% for e in exams %}<option value="{{ e.title }}" {{ 'selected' if exam and e.title == exam.title else '' }}>{{ e.title }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <span style="display:flex;gap:8px">
+        {% if pdf_url %}<a href="{{ pdf_url }}"><span class="mdi mdi-file-pdf-box"></span> পিডিএফ ডাউনলোড</a>{% endif %}
+        <button onclick="window.print()"><span class="mdi mdi-printer-outline"></span> প্রিন্ট করুন</button>
+    </span>
+    {% if pager and pager.pages > 1 %}
+    <div class="pages" style="flex-basis:100%">
+        <a href="{{ pager.prev or '#' }}" class="{{ '' if pager.prev else 'off' }}"><span class="mdi mdi-chevron-left"></span></a>
+        {% for l in pager.links %}{% if l is none %}<span class="gap">…</span>{% else %}<a href="{{ l.url }}" class="{{ 'cur' if l.current else '' }}">{{ l.n }}</a>{% endif %}{% endfor %}
+        <a href="{{ pager.next or '#' }}" class="{{ '' if pager.next else 'off' }}"><span class="mdi mdi-chevron-right"></span></a>
+        <a href="{{ all_url }}" style="margin-left:auto">সবগুলো একসাথে দেখুন</a>
+    </div>
+    {% elif show_all %}
+    <div class="pages" style="flex-basis:100%"><a href="{{ paged_url }}">পাতা অনুযায়ী দেখুন</a></div>
+    {% endif %}
+</div>
+{% endif %}

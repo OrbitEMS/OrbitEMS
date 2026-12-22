@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}প্রবেশপত্র | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    var classes = [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}];
+    var groupClasses = {{ group_classes|tojson }};
+    var sectionMap = {{ section_map|tojson }};
+    var exams = [{% for e in exams %}{{ e.title|tojson }}{% if not loop.last %},{% endif %}{% endfor %}];
+    var divisions = [{ title: 'বিজ্ঞান', value: 'Science' }, { title: 'মানবিক', value: 'Arts' }, { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }];
+    var fExam = Vue.ref({{ selected_exam|tojson }});
+    var fClass = Vue.ref({{ (selected_class or '')|tojson }});
+    var fGroup = Vue.ref({{ (selected_group or '')|tojson }});
+    var fSection = Vue.ref({{ (selected_section or '')|tojson }});
+    return {
+        examItems: exams.map(function (t) { return { title: t, value: t }; }),
+        filterClassItems: classes.map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        filterDivisionItems: [{ title: 'সব বিভাগ', value: '' }].concat(divisions),
+        fExam: fExam, fClass: fClass, fGroup: fGroup, fSection: fSection,
+        showDivisionFilter: function () { return groupClasses.indexOf(fClass.value) > -1; },
+        filterSectionItems: function () {
+            return [{ title: 'সব শাখা', value: '' }].concat((sectionMap[fClass.value] || []).map(function (x) { return { title: 'শাখা ' + x, value: x }; }));
+        },
+        onFilterClass: function () { fSection.value = ''; if (groupClasses.indexOf(fClass.value) < 0) { fGroup.value = ''; } }
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">প্রবেশপত্র</h1>
+        <p class="page-sub">পরীক্ষা ও শ্রেণি বেছে একজনের বা পুরো শ্রেণি / বিভাগ / শাখার প্রবেশপত্র প্রিন্ট করুন</p>
+    </div>
+</div>
+
+{% if not exams %}
+<v-alert type="info" variant="tonal" class="mb-4">প্রবেশপত্রে পরীক্ষার নাম ছাপা হয়। আগে শিক্ষার্থী পাতা থেকে &ldquo;পরীক্ষা নিবন্ধন&rdquo; করুন।</v-alert>
+{% endif %}
+
+<v-card class="mb-6">
+    <div class="card-head"><h2><v-icon icon="mdi-filter-variant" color="primary"></v-icon> নির্বাচন</h2></div>
+    <form method="GET" action="/admin/admit-card-section" class="pa-5">
+        <v-row align="center">
+            <v-col cols="12" md="3">
+                <v-select v-model="fExam" :items="examItems" label="পরীক্ষা" prepend-inner-icon="mdi-clipboard-text-outline"></v-select>
+                <input type="hidden" name="exam" :value="fExam || ''">
+            </v-col>
+            <v-col cols="12" sm="4" md="3">
+                <v-select v-model="fClass" :items="filterClassItems" label="শ্রেণি" prepend-inner-icon="mdi-google-classroom" @update:model-value="onFilterClass"></v-select>
+                <input type="hidden" name="class_name" :value="fClass || ''">
+            </v-col>
+            <v-col cols="12" sm="4" md="2" v-if="showDivisionFilter()">
+                <v-select v-model="fGroup" :items="filterDivisionItems" label="বিভাগ" prepend-inner-icon="mdi-shape-outline"></v-select>
+                <input type="hidden" name="group" :value="fGroup || ''">
+            </v-col>
+            <v-col cols="12" sm="4" md="2">
+                <v-select v-model="fSection" :items="filterSectionItems()" label="শাখা" prepend-inner-icon="mdi-shape-plus-outline" :disabled="filterSectionItems().length < 2"></v-select>
+                <input type="hidden" name="section" :value="fSection || ''">
+            </v-col>
+            <v-col cols="12" md="2"><v-btn type="submit" color="primary" variant="flat" block size="large" prepend-icon="mdi-magnify">দেখুন</v-btn></v-col>
+        </v-row>
+    </form>
+</v-card>
+
+{% if selected_class %}
+    {% if students %}
+    <v-card>
+        <div class="card-head">
+            <h2><v-icon icon="mdi-card-account-details-outline" color="primary"></v-icon> শিক্ষার্থী</h2>
+            <div class="d-flex flex-wrap align-center ga-2">
+                <v-btn href="/admin/admit-cards?{{ print_query }}" target="_blank" size="small" variant="flat" color="primary" prepend-icon="mdi-printer-outline">সবার প্রবেশপত্র প্রিন্ট</v-btn>
+                <v-chip label size="small" variant="tonal">মোট {{ pager.total }} জন</v-chip>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="ems-table">
+                <thead>
+                    <tr>
+                        <th>শিক্ষার্থী আইডি</th><th>নাম</th><th>শ্রেণি</th><th>বিভাগ</th><th>শাখা</th><th>রোল</th>
+                        <th class="right">প্রবেশপত্র</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for std in students %}
+                    <tr>
+                        <td class="strong" v-pre>{{ std.student_id }}</td>
+                        <td v-pre>{{ std.name }}</td>
+                        <td>শ্রেণি <span v-pre>{{ std.current_class }}</span></td>
+                        <td>{{ group_label(std.group) or '—' }}</td>
+                        <td v-pre>{{ std.section or '—' }}</td>
+                        <td v-pre>{{ std.roll or '—' }}</td>
+                        <td class="right">
+                            <v-btn href="/admin/admit-card/{{ std.student_id }}?{{ {'exam': selected_exam, 'from': 'section'}|urlencode }}" target="_blank" size="small" variant="tonal" color="primary" prepend-icon="mdi-printer-outline">প্রিন্ট</v-btn>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ render_pager(pager) }}
+    </v-card>
+    {% else %}
+    <v-card>
+        <div class="empty-state">
+            <v-icon icon="mdi-account-search-outline" size="44"></v-icon>
+            <h3>কোনো সক্রিয় শিক্ষার্থী নেই</h3>
+            <p>এই নির্বাচনে প্রবেশপত্র ছাপার মতো কোনো শিক্ষার্থী পাওয়া যায়নি।</p>
+        </div>
+    </v-card>
+    {% endif %}
+{% else %}
+<v-card>
+    <div class="empty-state">
+        <v-icon icon="mdi-card-account-details-outline" size="44"></v-icon>
+        <h3>প্রবেশপত্র ছাপতে শ্রেণি বাছুন</h3>
+        <p>উপরে পরীক্ষা ও শ্রেণি বেছে &ldquo;দেখুন&rdquo; চাপুন।</p>
+    </div>
+</v-card>
+{% endif %}
+{% endblock %}

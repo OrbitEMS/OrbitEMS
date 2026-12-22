@@ -1,0 +1,33 @@
+{# Publishing schedule for one exam + class. Needs: publication, selected_class, selected_exam, return_to. #}
+<script>window.EMS_PUB = { mode: {{ publication.mode|tojson }}, at: {{ publication.at|tojson }} };</script>
+<v-card class="mb-6">
+    <div class="card-head">
+        <h2><v-icon icon="mdi-calendar-clock-outline" color="primary"></v-icon> ফলাফল প্রকাশের সময়সূচি</h2>
+        <v-chip label size="small" variant="tonal" color="{{ 'success' if publication.published else 'warning' }}" prepend-icon="{{ 'mdi-check-circle-outline' if publication.published else 'mdi-clock-outline' }}"><span v-pre>{{ publication.text }}</span></v-chip>
+    </div>
+    {% if is_year_locked_for_teacher %}
+    <div class="pa-5 text-medium-emphasis text-body-2">পুরনো রেকর্ড লক করা আছে, তাই প্রকাশের সময় বদলানো যাবে না।</div>
+    {% else %}
+    <form method="POST" action="/results/publish" class="pa-5">
+        {{ csrf }}
+        <input type="hidden" name="class_name" value="{{ selected_class }}">
+        <input type="hidden" name="exam_title" value="{{ selected_exam }}">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
+        <input type="hidden" name="mode" :value="pub.mode">
+        <p class="text-body-2 text-medium-emphasis mb-2">নম্বর সংরক্ষণের পর শিক্ষার্থীরা কখন ফলাফল দেখতে পাবে তা এখানে ঠিক করুন। শিক্ষক ও অ্যাডমিন যেকোনো সময় সব নম্বর দেখতে পারবেন।</p>
+        <v-radio-group v-model="pub.mode" hide-details>
+            <v-radio value="now" label="সাথে সাথে প্রকাশ (সংরক্ষণ করলেই শিক্ষার্থীরা দেখবে)"></v-radio>
+            <v-radio value="scheduled" label="নির্ধারিত তারিখ ও সময়ে প্রকাশ"></v-radio>
+            <v-radio value="hold" label="এখন প্রকাশ নয় (পরে ঠিক করা হবে)"></v-radio>
+        </v-radio-group>
+        <v-row v-if="pub.mode === 'scheduled'" class="mt-1" align="center">
+            <v-col cols="12" md="5">
+                <v-text-field type="datetime-local" name="publish_at" v-model="pub.at" label="প্রকাশের তারিখ ও সময়" prepend-inner-icon="mdi-calendar-clock-outline" :hint="'সময় {{ tz_name }} অনুযায়ী'" persistent-hint required></v-text-field>
+            </v-col>
+        </v-row>
+        <div class="d-flex justify-end mt-3">
+            <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-calendar-check-outline">সময়সূচি সংরক্ষণ করুন</v-btn>
+        </div>
+    </form>
+    {% endif %}
+</v-card>

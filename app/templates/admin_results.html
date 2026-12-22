@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}ফলাফল ও মার্কশিট | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    return {
+        examItems: [{% for e in exams %}{ title: {{ (e.title ~ " (সাল " ~ e.year ~ ")")|tojson }}, value: {{ e.title|tojson }} }{% if not loop.last %},{% endif %}{% endfor %}],
+        classItems: [{ title: 'সব শ্রেণি', value: '' }].concat([{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; })),
+        divisionItems: [{ title: 'সব বিভাগ', value: '' }, { title: 'বিজ্ঞান', value: 'Science' }, { title: 'মানবিক', value: 'Arts' }, { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }],
+        sectionItems: [{ title: 'সব শাখা', value: '' }].concat([{% for x in sections %}{{ x|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (x) { return { title: 'শাখা ' + x, value: x }; }))
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+{% set q = {'exam': selected_exam, 'class_name': selected_class, 'group': selected_group, 'section': selected_section} %}
+{% set group_bn = {'Science': 'বিজ্ঞান', 'Arts': 'মানবিক', 'Commerce': 'ব্যবসায় শিক্ষা'} %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">ফলাফল ও মার্কশিট</h1>
+        <p class="page-sub">শ্রেণি ও শাখাভিত্তিক মেধাক্রম দেখুন এবং এক বা একসাথে সব মার্কশিট প্রিন্ট করুন</p>
+    </div>
+</div>
+
+<v-card class="mb-6">
+    <form method="GET" action="/admin/results" class="pa-5">
+        <v-row align="center">
+            <v-col cols="12" md="{{ 4 if has_groups else 5 }}"><ems-select name="exam" label="পরীক্ষা" icon="mdi-clipboard-text-outline" :items="examItems" :value='{{ selected_exam|tojson }}' auto-submit></ems-select></v-col>
+            <v-col cols="12" sm="4" md="{{ 2 if has_groups else 3 }}"><ems-select name="class_name" label="শ্রেণি" icon="mdi-google-classroom" :items="classItems" :value='{{ selected_class|tojson }}' auto-submit></ems-select></v-col>
+            {% if has_groups %}
+            <v-col cols="12" sm="4" md="3"><ems-select name="group" label="বিভাগ" icon="mdi-shape-outline" :items="divisionItems" :value='{{ selected_group|tojson }}' auto-submit></ems-select></v-col>
+            {% endif %}
+            <v-col cols="12" sm="4" md="{{ 3 if has_groups else 3 }}">
+                <ems-select name="section" label="শাখা" icon="mdi-shape-plus-outline" :items="sectionItems" :value='{{ selected_section|tojson }}' :disabled="{{ 'false' if sections else 'true' }}" auto-submit></ems-select>
+            </v-col>
+        </v-row>
+    </form>
+</v-card>
+
+{% if selected_exam %}
+<v-card class="mb-6">
+    <div class="card-head"><h2><v-icon icon="mdi-printer-outline" color="primary"></v-icon> প্রিন্ট</h2></div>
+    <div class="pa-5 d-flex flex-wrap ga-3">
+        <v-btn href="/admin/result-sheets?{{ q|urlencode }}" target="_blank" color="primary" variant="flat" prepend-icon="mdi-file-multiple-outline">
+            {% if selected_class %}শ্রেণি {{ selected_class }}{% if selected_group %} ({{ group_bn.get(selected_group) }}{% if not selected_section %}, সব শাখা{% endif %}){% endif %}{% if selected_section %} (শাখা {{ selected_section }}){% endif %}-এর সব মার্কশিট{% else %}সব শ্রেণির সব মার্কশিট{% endif %}
+        </v-btn>
+        <v-btn href="/admin/result-summary?{{ q|urlencode }}" target="_blank" color="primary" variant="tonal" prepend-icon="mdi-format-list-numbered">
+            {% if selected_class %}ফলাফল তালিকা (মেধাক্রমসহ){% else %}সব শ্রেণির ফলাফল তালিকা{% endif %}
+        </v-btn>
+    </div>
+</v-card>
+{% endif %}
+
+{% if selected_class and selected_exam %}
+    {% include "_publish_card.html" %}
+
+    <v-card>
+        <div class="card-head">
+            <h2><v-icon icon="mdi-trophy-outline" color="primary"></v-icon> শ্রেণি <span v-pre>{{ selected_class }}</span>{% if selected_group %} &middot; {{ group_bn.get(selected_group) }}{% endif %}{% if selected_section %} &middot; শাখা <span v-pre>{{ selected_section }}</span>{% endif %}</h2>
+            <v-chip label size="small" variant="tonal">{{ row_total }} জন শিক্ষার্থী</v-chip>
+        </div>
+        <div class="table-wrap">
+            <table class="ems-table">
+                <thead>
+                    <tr>
+                        <th class="center">শ্রেণিতে অবস্থান</th>
+                        {% if sections %}<th class="center">শাখায় অবস্থান</th>{% endif %}
+                        <th>আইডি</th>
+                        <th>নাম</th>
+                        {% if sections %}<th>শাখা</th>{% endif %}
+                        <th class="center">মোট নম্বর</th>
+                        <th class="center">জিপিএ</th>
+                        <th class="center">ফলাফল</th>
+                        <th class="right">মার্কশিট</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr>
+                        <td class="center strong">{{ r.position or '—' }}</td>
+                        {% if sections %}<td class="center">{{ r.section_position or '—' }}</td>{% endif %}
+                        <td class="strong" v-pre>{{ r.student.student_id }}</td>
+                        <td v-pre>{{ r.student.name }}</td>
+                        {% if sections %}<td v-pre>{{ r.student.section or '—' }}</td>{% endif %}
+                        <td class="center">{% if r.has_result %}{{ r.total }}{% else %}—{% endif %}</td>
+                        <td class="center strong">{% if r.has_result %}{{ "%.2f"|format(r.gpa) }}{% else %}—{% endif %}</td>
+                        <td class="center">
+                            {% if not r.has_result %}<v-chip size="small" label variant="tonal">নম্বর নেই</v-chip>
+                            {% elif r.failed %}<v-chip size="small" label variant="tonal" color="error">অনুত্তীর্ণ</v-chip>
+                            {% elif not r.complete %}<v-chip size="small" label variant="tonal" color="warning">অসম্পূর্ণ</v-chip>
+                            {% else %}<v-chip size="small" label variant="tonal" color="success">উত্তীর্ণ</v-chip>{% endif %}
+                        </td>
+                        <td class="right">
+                            {% if r.has_result %}<v-btn href="/admin/result-sheet/{{ r.student.student_id }}?exam={{ selected_exam|urlencode }}" target="_blank" size="small" variant="tonal" color="primary" prepend-icon="mdi-printer-outline">প্রিন্ট</v-btn>{% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="9" class="empty">এই নির্বাচনে কোনো সক্রিয় শিক্ষার্থী নেই।</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ render_pager(pager) }}
+    </v-card>
+    <p class="page-sub mt-3">অবস্থান শুধু তাদের দেওয়া হয় যারা সব বিষয়ে উত্তীর্ণ এবং যাদের সব আবশ্যিক বিষয়ের নম্বর দেওয়া হয়েছে। ক্রম: বেশি জিপিএ, তারপর বেশি মোট নম্বর, তারপর কম আইডি।</p>
+{% elif selected_exam %}
+<v-alert type="info" variant="tonal">শ্রেণি বাছাই করলে মেধাক্রম তালিকা ও প্রকাশের সময়সূচি দেখা যাবে।</v-alert>
+{% endif %}
+{% endblock %}

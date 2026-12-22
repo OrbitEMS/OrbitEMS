@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}নোটিশ | OrbitEms{% endblock %}
+{% block scripts %}
+{% if role == 'admin' %}
+<script>
+window.EMS_PAGE = function () {
+    var classes = [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}];
+    return {
+        noticeClassItems: [{ title: 'সব শ্রেণি', value: 'All' }].concat(classes.map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; })),
+        groupItems: [
+            { title: 'সব বিভাগ', value: 'All' }, { title: 'বিজ্ঞান', value: 'Science' },
+            { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }, { title: 'মানবিক', value: 'Arts' }
+        ],
+        priorityItems: [
+            { title: 'সাধারণ', value: 'Normal' }, { title: 'মাঝারি', value: 'Medium' }, { title: 'জরুরি', value: 'High' }
+        ]
+    };
+};
+</script>
+{% endif %}
+{% endblock %}
+{% block content %}
+{% set priority_bn = {'High': 'জরুরি', 'Medium': 'মাঝারি', 'Normal': 'সাধারণ'} %}
+<div style="max-width: 920px; margin: 0 auto;">
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">নোটিশ বোর্ড</h1>
+            <p class="page-sub">অফিসিয়াল ঘোষণা ও পরীক্ষা সংক্রান্ত হালনাগাদ</p>
+        </div>
+        {% if role == 'admin' %}
+        <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="dialogs.notice = true">নোটিশ প্রকাশ করুন</v-btn>
+        {% endif %}
+    </div>
+
+    <!-- শ্রেণি অনুযায়ী ফিল্টার -->
+    <v-card class="mb-6">
+        <div class="d-flex flex-wrap align-center ga-2 pa-4">
+            <span class="text-body-2 text-medium-emphasis d-flex align-center mr-2"><v-icon icon="mdi-filter-variant" size="18" class="mr-1"></v-icon> শ্রেণি অনুযায়ী ফিল্টার</span>
+            <v-chip href="/notices?class=All{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" color="primary" variant="{{ 'flat' if selected_class == 'All' else 'outlined' }}">সব শ্রেণি</v-chip>
+            {% for c in all_classes %}
+            <v-chip href="/notices?class={{ c|urlencode }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}" color="primary" variant="{{ 'flat' if selected_class == c else 'outlined' }}">শ্রেণি {{ c }}</v-chip>
+            {% endfor %}
+        </div>
+    </v-card>
+
+    <!-- অনুসন্ধান -->
+    <form method="GET" action="/notices" class="mb-6 d-flex ga-2 align-center">
+        <input type="hidden" name="class" value="{{ selected_class }}">
+        <v-text-field name="q" label="নোটিশ খুঁজুন" placeholder="শিরোনাম বা বিবরণের শব্দ" model-value="{{ search_query or '' }}"
+                      prepend-inner-icon="mdi-magnify" clearable hide-details variant="outlined" density="comfortable" bg-color="surface"></v-text-field>
+        <v-btn type="submit" color="primary" variant="flat" size="large" prepend-icon="mdi-magnify">খুঁজুন</v-btn>
+    </form>
+
+    {% if notices %}
+        {% for notice in notices %}
+        <v-card class="notice-card {{ 'high' if notice.priority == 'High' else ('medium' if notice.priority == 'Medium' else '') }} mb-4">
+            <div class="pa-5">
+                <div class="d-flex flex-wrap align-start justify-space-between ga-3 mb-2">
+                    <h2 class="text-h6 font-weight-semibold" style="font-size:1.1rem!important" v-pre>{{ notice.title }}</h2>
+                    <div class="d-flex align-center ga-2">
+                    {% if role == 'admin' %}
+                    <form method="POST" action="/notices/delete/{{ notice._id }}" @submit='askConfirm($event, "এই নোটিশটি মুছে ফেলবেন? এটি আর ফেরানো যাবে না।")'>
+                        {{ csrf }}
+                        <v-btn type="submit" icon="mdi-delete-outline" variant="text" size="small" color="error" aria-label="নোটিশ মুছুন"><v-icon icon="mdi-delete-outline"></v-icon><v-tooltip activator="parent" location="top">মুছুন</v-tooltip></v-btn>
+                    </form>
+                    {% endif %}
+                    <v-chip size="small" label variant="tonal" color="{{ 'error' if notice.priority == 'High' else ('warning' if notice.priority == 'Medium' else 'info') }}" prepend-icon="{{ 'mdi-alert-outline' if notice.priority == 'High' else 'mdi-information-outline' }}">গুরুত্ব: <span>{{ priority_bn.get(notice.priority, notice.priority) }}</span></v-chip>
+                    </div>
+                </div>
+                <p class="notice-body mb-4" v-pre>{{ notice.content }}</p>
+                <v-divider class="mb-3"></v-divider>
+                <div class="d-flex flex-wrap justify-space-between ga-2 text-caption text-medium-emphasis">
+                    <div class="d-flex flex-wrap ga-4">
+                        <span class="d-flex align-center"><v-icon icon="mdi-google-classroom" size="16" class="mr-1"></v-icon> শ্রেণি: <strong class="ml-1" v-pre>{{ notice.target_class }}</strong></span>
+                        <span class="d-flex align-center"><v-icon icon="mdi-shape-outline" size="16" class="mr-1"></v-icon> বিভাগ: <strong class="ml-1" v-pre>{{ notice.target_group }}</strong></span>
+                    </div>
+                    <span class="d-flex align-center"><v-icon icon="mdi-calendar-month-outline" size="16" class="mr-1"></v-icon> প্রকাশের তারিখ: <strong class="ml-1" v-pre>{{ notice.date }}</strong></span>
+                </div>
+            </div>
+        </v-card>
+        {% endfor %}
+        {{ render_pager(pager) }}
+    {% else %}
+        <v-card>
+            <div class="empty-state">
+                <v-icon icon="mdi-bullhorn-outline" size="44"></v-icon>
+                <h3>কোনো নোটিশ নেই</h3>
+                <p>এই ফিল্টারের জন্য কোনো নোটিশ পাওয়া যায়নি।</p>
+            </div>
+        </v-card>
+    {% endif %}
+
+</div>
+
+{% if role == 'admin' %}
+<!-- ডায়ালগ: নতুন নোটিশ -->
+<v-dialog v-model="dialogs.notice" max-width="580" persistent>
+    <v-card>
+        <form method="POST" action="/notices">
+            {{ csrf }}
+            <div class="card-head">
+                <h2><v-icon icon="mdi-bullhorn-outline" color="primary"></v-icon> নতুন নোটিশ প্রকাশ করুন</h2>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="বন্ধ করুন" @click="dialogs.notice = false"></v-btn>
+            </div>
+            <div class="pa-6">
+                <v-row dense>
+                    <v-col cols="12"><v-text-field name="title" label="নোটিশের শিরোনাম" placeholder="যেমন: সময়সূচি পরিবর্তনের নোটিশ" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><ems-select name="target_class" label="লক্ষ্য শ্রেণি" :items="noticeClassItems" value="All" required></ems-select></v-col>
+                    <v-col cols="12" sm="6"><ems-select name="target_group" label="লক্ষ্য বিভাগ" :items="groupItems" value="All"></ems-select></v-col>
+                    <v-col cols="12"><ems-select name="priority" label="গুরুত্ব" :items="priorityItems" value="Normal"></ems-select></v-col>
+                    <v-col cols="12"><v-textarea name="content" label="নোটিশের বিবরণ" placeholder="এখানে পূর্ণ নোটিশ লিখুন..." rows="4" auto-grow required></v-textarea></v-col>
+                </v-row>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn variant="text" @click="dialogs.notice = false">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-send-outline">নোটিশ প্রকাশ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</v-dialog>
+{% endif %}
+{% endblock %}

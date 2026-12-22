@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>প্রবেশপত্র{% if cards|length == 1 %} - {{ cards[0].student.name }}{% endif %}</title>
+    {% include "_print_base.html" %}
+    <style>
+        /* one admit card = one A4 page */
+        .sheet { position: relative; background: #fff; width: 210mm; height: 296mm; margin: 0 auto 18px; overflow: hidden; box-shadow: 0 6px 28px rgba(15, 27, 51, .14); page-break-after: always; break-after: page; }
+        .sheet:last-of-type { page-break-after: auto; break-after: auto; }
+        .frame { position: absolute; left: 6mm; right: 6mm; top: 6mm; bottom: 6mm; border: 1.6pt solid var(--primary); }
+        .frame::before { content: ""; position: absolute; left: 1.2mm; right: 1.2mm; top: 1.2mm; bottom: 1.2mm; border: .5pt solid var(--line); }
+        .wm { position: absolute; left: 0; right: 0; top: 100mm; text-align: center; opacity: .05; }
+        .wm img { width: 100mm; height: 100mm; object-fit: contain; }
+        .body { position: absolute; left: 6mm; right: 6mm; top: 5mm; }
+
+        .hdr td { vertical-align: middle; }
+        .hdr .logo { width: 22mm; }
+        .hdr .logo img { width: 19mm; height: 19mm; object-fit: contain; }
+        .hdr .mid { text-align: center; }
+        .hdr h1 { margin: 0; font-size: 21pt; line-height: 1.25; color: var(--primary); font-weight: 800; }
+        .hdr .tag { font-size: 9pt; color: var(--muted); font-weight: 600; }
+        .hdr .addr { font-size: 8.5pt; color: var(--muted); }
+        .hdr .serial { width: 38mm; font-size: 7.5pt; text-align: right; color: var(--muted); line-height: 1.55; }
+        .hdr .serial b { color: var(--ink); font-size: 8.5pt; }
+        .rule-line { height: 2.2pt; background: var(--primary); margin: 2.5mm 0 0; }
+
+        .title { margin: 4mm 0 4mm; text-align: center; }
+        .title .rb { display: inline-block; background: var(--primary); color: #fff; padding: 1.2mm 12mm; font-weight: 700; font-size: 13pt; letter-spacing: 1pt; border-radius: 1mm; }
+        .title .ex { margin-top: 1.5mm; font-weight: 700; font-size: 12pt; color: var(--ink); }
+        .title .ex span { color: var(--muted); font-weight: 500; font-size: 10pt; }
+
+        .who { margin-bottom: 5mm; }
+        .who td { vertical-align: top; }
+        .photo { width: 32mm; height: 38mm; border: .8pt dashed var(--muted); text-align: center; font-size: 8pt; color: var(--muted); padding: 12mm 2mm 0; }
+        .info { font-size: 10pt; border: .6pt solid var(--line); }
+        .info td { padding: 1.4mm 2.5mm; border-bottom: .4pt solid var(--line-soft); }
+        .info tr:last-child td { border-bottom: 0; }
+        .info td.l { color: var(--muted); width: 24%; white-space: nowrap; background: var(--tint); font-size: 9pt; }
+        .info td.v { font-weight: 700; width: 26%; color: var(--ink); }
+
+
+        .h { font-size: 10.5pt; font-weight: 700; color: var(--primary); margin: 0 0 1.5mm; }
+        .subjects { font-size: 10.5pt; margin-bottom: 4mm; }
+        .subjects th, .subjects td { border: .5pt solid var(--line); padding: 2.2mm 3mm; }
+        .subjects thead th { background: var(--primary); color: #fff; font-size: 9pt; border-color: var(--primary); text-align: left; }
+        .subjects td.n { width: 12mm; color: var(--muted); text-align: center; }
+        .subjects td.subj { font-weight: 700; color: var(--ink); }
+        .subjects tbody tr:nth-child(even) td { background: var(--zebra); }
+        .subjects small { color: var(--warning); font-weight: 600; }
+        .dense .subjects th, .dense .subjects td { padding: 1.3mm 3mm; } .dense .subjects { font-size: 9.6pt; }
+        .tight .subjects th, .tight .subjects td { padding: .7mm 2mm; } .tight .subjects { font-size: 8.8pt; }
+
+        .bottom { position: absolute; left: 6mm; right: 6mm; bottom: 4mm; }
+        .rules { border: .6pt solid var(--line); background: var(--zebra); padding: 2mm 4mm; font-size: 8.8pt; line-height: 1.6; }
+        .rules ol { margin: .5mm 0 0; padding-left: 5mm; }
+        .rules strong { color: var(--primary); }
+        .sign { margin-top: 13mm; }
+        .sign td { width: 33%; text-align: center; padding: 0 5mm; font-size: 9pt; font-weight: 600; vertical-align: bottom; color: var(--ink); }
+        .sign td span { display: block; border-top: .7pt solid var(--ink); padding-top: .8mm; }
+        .foot { margin-top: 3mm; font-size: 7.4pt; color: var(--muted); border-top: .5pt dashed var(--line); padding-top: 1mm; }
+        .foot table td:last-child { text-align: right; }
+
+        @page { size: A4; margin: 0; }
+        @media print { .sheet { box-shadow: none; margin: 0 auto; } }
+    </style>
+</head>
+<body>
+{% set count_text = (pager.from ~ '–' ~ pager.to ~ ' নং প্রবেশপত্র, মোট ' ~ sheet_total ~ 'টি') if pager else ('মোট ' ~ cards|length ~ 'টি প্রবেশপত্র') %}
+{% include "_print_bar.html" %}
+<div class="screen-wrap">
+{% for c in cards %}
+{% set st = c.student %}
+{% set n = c.subjects|length %}
+{% set dob = (st.dob[8:10] ~ '-' ~ st.dob[5:7] ~ '-' ~ st.dob[0:4]) if (st.dob and st.dob|length == 10) else st.dob %}
+{% set details = [('শিক্ষার্থীর নাম', st.name), ('শিক্ষার্থী আইডি', st.student_id), ('পিতার নাম', st.father_name), ('শ্রেণি', st.current_class), ('মাতার নাম', st.mother_name)] %}
+{% if st.section %}{% set _ = details.append(('শাখা', st.section)) %}{% endif %}
+{% if st.roll %}{% set _ = details.append(('রোল নম্বর', st.roll)) %}{% endif %}
+{% if group_label(st.group) %}{% set _ = details.append(('বিভাগ', group_label(st.group))) %}{% endif %}
+{% if dob %}{% set _ = details.append(('জন্ম তারিখ', dob)) %}{% endif %}
+{% if st.phone %}{% set _ = details.append(('ফোন', st.phone)) %}{% endif %}
+<div class="sheet {{ 'tight' if n > 14 else ('dense' if n > 9 else '') }}">
+<div class="frame">
+    <div class="wm"><img src="/static/orbit_ems_512.png" alt=""></div>
+    <div class="body">
+        <table class="hdr"><tr>
+            <td class="logo"><img src="/static/orbit_ems.png" alt=""></td>
+            <td class="mid">
+                <h1>{{ school.name }}</h1>
+                {% if school.tagline %}<div class="tag">{{ school.tagline }}</div>{% endif %}
+                {% if school.address or school.eiin %}<div class="addr">{{ school.address }}{% if school.address and school.eiin %} &middot; {% endif %}{% if school.eiin %}EIIN: {{ school.eiin }}{% endif %}</div>{% endif %}
+            </td>
+            <td class="serial">প্রবেশপত্র নং<br><b>{{ st.student_id }}{% if exam %}/{{ exam.year }}{% endif %}</b><br>ইস্যুর তারিখ<br><b>{{ issued }}</b></td>
+        </tr></table>
+        <div class="rule-line"></div>
+
+        <div class="title">
+            <div class="rb">প্রবেশপত্র</div>
+            <div class="ex">{{ exam.title if exam else 'পরীক্ষা' }}{% if exam %} <span>(শিক্ষাবর্ষ {{ exam.year }})</span>{% endif %}</div>
+        </div>
+
+        <table class="who"><tr>
+            <td>
+                <table class="info">
+                    {% for pair in details|batch(2, ('', '')) %}
+                    <tr>{% for k, v in pair %}<td class="l">{{ k }}</td><td class="v">{{ v }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </table>
+            </td>
+            <td style="width:37mm;padding-left:4mm"><div class="photo">শিক্ষার্থীর ছবি</div></td>
+        </tr></table>
+
+        <div class="h">পরীক্ষার বিষয়</div>
+        <table class="subjects">
+            <thead><tr><th style="width:12mm;text-align:center">ক্র.</th><th>বিষয়ের নাম</th></tr></thead>
+            <tbody>
+                {% for subject in c.subjects %}
+                <tr><td class="n">{{ loop.index }}</td><td class="subj">{{ subject }}{% if c.optional and subject == c.optional %} <small>(৪র্থ বিষয়)</small>{% endif %}</td></tr>
+                {% else %}
+                <tr><td colspan="2" style="color:var(--muted)">এই শ্রেণির জন্য কোনো বিষয় নির্ধারণ করা নেই।</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="bottom">
+        <div class="rules">
+            <strong>পরীক্ষার্থীদের জন্য নির্দেশনা</strong>
+            <ol>
+                <li>পরীক্ষার্থীকে প্রতিদিন এই প্রবেশপত্র সাথে নিয়ে পরীক্ষা কক্ষে আসতে হবে।</li>
+                <li>পরীক্ষা কক্ষে মোবাইল ফোন ও ইলেকট্রনিক ডিভাইস আনা কঠোরভাবে নিষিদ্ধ।</li>
+                <li>পরীক্ষা শুরুর অন্তত ১৫ মিনিট আগে নিজ আসনে উপস্থিত থাকতে হবে।</li>
+            </ol>
+        </div>
+        <table class="sign"><tr><td><span>শিক্ষার্থীর স্বাক্ষর</span></td><td><span>পরীক্ষা নিয়ন্ত্রক</span></td><td><span>প্রধান শিক্ষক / অধ্যক্ষ</span></td></tr></table>
+        <div class="foot"><table><tr><td>এই প্রবেশপত্রটি কম্পিউটারে প্রস্তুতকৃত।</td><td>{{ school.name }} &middot; {{ issued }}</td></tr></table></div>
+    </div>
+</div>
+</div>
+{% endfor %}
+</div>
+</body>
+</html>

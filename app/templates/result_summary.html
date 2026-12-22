@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ফলাফল তালিকা - {{ exam.title }}</title>
+    {% include "_print_base.html" %}
+    <style>
+        .bar { max-width: 297mm; }
+        .page { background: #fff; width: 297mm; margin: 0 auto 18px; padding: 8mm 9mm 8mm; box-shadow: 0 6px 28px rgba(15, 27, 51, .14); page-break-after: always; break-after: page; border-top: 3mm solid var(--primary); }
+        .page:last-of-type { page-break-after: auto; break-after: auto; }
+        .hdr td { vertical-align: middle; }
+        .hdr .logo { width: 20mm; }
+        .hdr .logo img { width: 16mm; height: 16mm; object-fit: contain; }
+        .hdr h1 { margin: 0; font-size: 17pt; line-height: 1.25; color: var(--primary); font-weight: 800; }
+        .hdr .addr { font-size: 8.5pt; color: var(--muted); }
+        .hdr .ttl { text-align: right; width: 80mm; }
+        .hdr .ttl .rb { display: inline-block; background: var(--primary); color: #fff; padding: .8mm 6mm; font-weight: 700; font-size: 10.5pt; border-radius: 1mm; }
+        .hdr .ttl .ex { font-size: 9pt; font-weight: 700; color: var(--ink); margin-top: 1mm; }
+        .rule-line { height: 2pt; background: var(--primary); margin: 2mm 0 2.5mm; }
+        .chips { margin-bottom: 2.5mm; font-size: 9pt; color: var(--muted); }
+        .chips b { color: var(--ink); }
+        .chips span.c { display: inline-block; border: .6pt solid var(--line); background: var(--tint); border-radius: 1mm; padding: .3mm 2.5mm; margin-right: 2mm; }
+
+        table.list { font-size: 8.4pt; }
+        .list th, .list td { border: .5pt solid var(--line); padding: 1.1mm 1mm; text-align: center; }
+        .list thead { display: table-header-group; }
+        .list thead th { background: var(--primary); color: #fff; font-size: 7.6pt; font-weight: 600; border-color: var(--primary); }
+        .list tr { page-break-inside: avoid; break-inside: avoid; }
+        .list td.l { text-align: left; }
+        .list td.b { font-weight: 700; color: var(--ink); }
+        .list tbody tr:nth-child(even) td { background: var(--zebra); }
+        .list tr.fail td { background: #FEF2F2 !important; }
+        .list td small { color: var(--muted); font-size: 6.8pt; }
+        .list td.f { color: var(--error); font-weight: 700; }
+        .st-good { color: var(--success); font-weight: 700; } .st-bad { color: var(--error); font-weight: 700; } .st-warn { color: var(--warning); font-weight: 700; }
+        .many .list { font-size: 7.6pt; } .many .list th, .many .list td { padding: .9mm .6mm; } .many .list thead th { font-size: 6.9pt; }
+        .vmany .list { font-size: 6.9pt; } .vmany .list th, .vmany .list td { padding: .7mm .4mm; } .vmany .list thead th { font-size: 6.3pt; }
+
+        .foot { margin-top: 2.5mm; font-size: 7.6pt; color: var(--muted); }
+        .sign { margin-top: 12mm; }
+        .sign td { width: 33%; text-align: center; padding: 0 12mm; font-size: 8.6pt; font-weight: 600; color: var(--ink); }
+        .sign td span { display: block; border-top: .7pt solid var(--ink); padding-top: .8mm; }
+
+        @page { size: A4 landscape; margin: 7mm; }
+        @media print { .page { box-shadow: none; width: auto; margin: 0; padding: 0; border-top: 0; } .bar { max-width: none; } }
+    </style>
+</head>
+<body>
+{% set count_text = 'মোট ' ~ groups|length ~ 'টি শ্রেণির তালিকা' %}
+{% include "_print_bar.html" %}
+<div class="screen-wrap">
+{% for g in groups %}
+{% set has_sections = g.sections|length > 0 %}
+{% set show_group = g.show_group %}
+{% set ncol = g.subjects|length %}
+<div class="page {{ 'vmany' if ncol > 13 else ('many' if ncol > 9 else '') }}">
+    <table class="hdr"><tr>
+        <td class="logo"><img src="/static/orbit_ems.png" alt=""></td>
+        <td>
+            <h1>{{ school.name }}</h1>
+            {% if school.address or school.eiin %}<div class="addr">{{ school.address }}{% if school.address and school.eiin %} &middot; {% endif %}{% if school.eiin %}EIIN: {{ school.eiin }}{% endif %}</div>{% endif %}
+        </td>
+        <td class="ttl"><div class="rb">ফলাফল তালিকা</div><div class="ex">{{ exam.title }} (শিক্ষাবর্ষ {{ exam.year }})</div></td>
+    </tr></table>
+    <div class="rule-line"></div>
+    <div class="chips">
+        <span class="c">শ্রেণি <b>{{ g.class_name }}</b></span>
+        {% if g.group %}<span class="c">বিভাগ <b>{{ group_label(g.group) }}</b>{% if not section %} (সব শাখা){% endif %}</span>{% endif %}
+        {% if section %}<span class="c">শাখা <b>{{ section }}</b></span>{% endif %}
+        <span class="c">শিক্ষার্থী <b>{{ g.rows|length }}</b> জন</span>
+        <span class="c">প্রকাশের তারিখ <b>{{ issued }}</b></span>
+    </div>
+
+    <table class="list">
+        <thead>
+            <tr>
+                <th>শ্রেণিতে অবস্থান</th>{% if has_sections %}<th>শাখায় অবস্থান</th>{% endif %}
+                <th>আইডি</th><th>নাম</th>{% if has_sections %}<th>শাখা</th>{% endif %}{% if show_group %}<th>বিভাগ</th>{% endif %}
+                {% for sub in g.subjects %}<th>{{ sub.name }}<br>({{ sub.full_marks }}){% if sub.is_optional %}<br>৪র্থ{% endif %}</th>{% endfor %}
+                <th>মোট নম্বর</th><th>জিপিএ</th><th>ফলাফল</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in g.rows %}
+            {% set by_name = {} %}
+            {% for name, info, ptxt in r.subject_rows %}{% set _ = by_name.update({name: info}) %}{% endfor %}
+            {% set opt = r.entry.optional_subject if r.entry else none %}
+            <tr class="{{ 'fail' if r.failed else '' }}">
+                <td class="b">{{ r.position or '—' }}</td>{% if has_sections %}<td>{{ r.section_position or '—' }}</td>{% endif %}
+                <td>{{ r.student.student_id }}</td><td class="l">{{ r.student.name }}</td>{% if has_sections %}<td>{{ r.student.section or '—' }}</td>{% endif %}{% if show_group %}<td>{{ group_label(r.student.group) or '—' }}</td>{% endif %}
+                {% for sub in g.subjects %}
+                    {% set info = by_name.get(sub.name) %}
+                    {% if not info and opt and opt.name == sub.name %}{% set info = opt %}{% endif %}
+                    <td class="{{ 'f' if info and info.grade == 'F' else '' }}">{% if info %}{{ info.obtained }} <small>({{ info.grade }})</small>{% else %}—{% endif %}</td>
+                {% endfor %}
+                <td>{{ r.total if r.has_result else '—' }}</td>
+                <td class="b">{{ "%.2f"|format(r.gpa) if r.has_result else '—' }}</td>
+                <td>{% if not r.has_result %}নম্বর নেই{% elif r.failed %}<span class="st-bad">অনুত্তীর্ণ</span>{% elif not r.complete %}<span class="st-warn">অসম্পূর্ণ</span>{% else %}<span class="st-good">উত্তীর্ণ</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="foot">অবস্থান শুধু সব বিষয়ে উত্তীর্ণ ও সব আবশ্যিক বিষয়ের নম্বর প্রাপ্ত শিক্ষার্থীদের জন্য। ক্রম: বেশি জিপিএ, তারপর বেশি মোট নম্বর, তারপর কম আইডি।</div>
+    <table class="sign"><tr><td><span>শ্রেণি শিক্ষক</span></td><td><span>পরীক্ষা নিয়ন্ত্রক</span></td><td><span>প্রধান শিক্ষক / অধ্যক্ষ</span></td></tr></table>
+</div>
+{% else %}
+<div class="page" style="text-align:center;color:var(--muted)">এই নির্বাচনে কোনো ফলাফল পাওয়া যায়নি।</div>
+{% endfor %}
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}শিক্ষক লগইন | OrbitEms{% endblock %}
+{% block content %}
+<div class="login-wrap">
+    <v-card class="login-card">
+        <div class="login-icon"><img src="/static/orbit_ems_512.png" alt="OrbitEms" class="login-logo"></div>
+        <h1 class="page-title text-center">শিক্ষক লগইন</h1>
+        <p class="page-sub text-center mb-6">নম্বর এন্ট্রি দিন এবং আপনার শ্রেণি পরিচালনা করুন</p>
+        <form method="POST">
+            {{ csrf }}
+            <div class="mb-4">
+                <v-text-field name="teacher_id" label="শিক্ষক আইডি" placeholder="যেমন: TCH-101" prepend-inner-icon="mdi-card-account-details-outline" autocomplete="username" required></v-text-field>
+            </div>
+            <div class="mb-6">
+                <v-text-field name="password" label="পাসওয়ার্ড" prepend-inner-icon="mdi-lock-outline" :type="showPwd ? 'text' : 'password'" :append-inner-icon="showPwd ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" @click:append-inner="showPwd = !showPwd" autocomplete="current-password" required></v-text-field>
+            </div>
+            <v-btn type="submit" color="primary" variant="flat" size="large" block append-icon="mdi-arrow-right">লগইন</v-btn>
+        </form>
+    </v-card>
+</div>
+{% endblock %}

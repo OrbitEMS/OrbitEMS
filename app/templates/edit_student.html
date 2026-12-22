@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}শিক্ষার্থী সম্পাদনা | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    return {
+        classItems: [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}].map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        optionalMap: {{ optional_map|tojson }},
+        altMap: {{ alt_map|tojson }},
+        selAlt: Vue.reactive(Object.assign({}, {{ (student.alt_choices or {})|tojson }})),
+        sectionMap: {{ section_map|tojson }},
+        selSection: Vue.ref({{ (student.section or '')|tojson }}),
+        selClass: Vue.ref({{ student.current_class|tojson }}),
+        groupClasses: {{ group_classes|tojson }},
+        divisions: [{ title: 'বিজ্ঞান', value: 'Science' }, { title: 'মানবিক', value: 'Arts' }, { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }],
+        selGroup: Vue.ref({{ group_value|tojson }}),
+        selOptional: Vue.ref({{ (student.optional_subject or '')|tojson }}),
+        statusItems: [{ title: 'সক্রিয়', value: 'Active' }, { title: 'নিষ্ক্রিয়', value: 'Inactive' }]
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+<div style="max-width: 860px; margin: 0 auto;">
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">শিক্ষার্থীর তথ্য সম্পাদনা</h1>
+            <p class="page-sub">শিক্ষার্থী আইডি <strong v-pre>{{ student.student_id }}</strong></p>
+        </div>
+    </div>
+
+    <v-card>
+        <form method="POST">
+            {{ csrf }}
+            <div class="pa-6">
+                <v-row>
+                    <v-col cols="12" md="6"><v-text-field name="name" label="পূর্ণ নাম" model-value="{{ student.name }}" prepend-inner-icon="mdi-account-outline" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field type="password" name="password" label="নতুন পাসওয়ার্ড" minlength="6" placeholder="বর্তমান পাসওয়ার্ড রাখতে ফাঁকা রাখুন" prepend-inner-icon="mdi-lock-outline" autocomplete="new-password" hint="পাসওয়ার্ড বদলাতে চাইলে তবেই লিখুন" persistent-hint></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field name="phone" label="ফোন নম্বর" model-value="{{ student.phone }}" prepend-inner-icon="mdi-phone-outline" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field type="date" name="dob" label="জন্ম তারিখ" model-value="{{ student.dob }}" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field name="father_name" label="পিতার নাম" model-value="{{ student.father_name }}" prepend-inner-icon="mdi-account-outline" required></v-text-field></v-col>
+                    <v-col cols="12" md="6"><v-text-field name="mother_name" label="মাতার নাম" model-value="{{ student.mother_name }}" prepend-inner-icon="mdi-account-outline" required></v-text-field></v-col>
+                    <v-col cols="12" md="4">
+                        <v-select v-model="selClass" :items="classItems" label="বর্তমান শ্রেণি" prepend-inner-icon="mdi-google-classroom" @update:model-value="selOptional = ''; selSection = ''; if (groupClasses.indexOf(selClass) < 0) { selGroup = ''; }"></v-select>
+                        <input type="hidden" name="current_class" :value="selClass">
+                    </v-col>
+                    <v-col cols="12" md="4"><v-text-field name="roll" label="রোল নম্বর" model-value="{{ student.roll or '' }}" prepend-inner-icon="mdi-numeric" hint="ঐচ্ছিক — মার্কশিটে ছাপা হবে" persistent-hint></v-text-field></v-col>
+                    <v-col cols="12" md="4" v-if="groupClasses.indexOf(selClass) > -1">
+                        <v-select v-model="selGroup" :items="divisions" label="বিভাগ" prepend-inner-icon="mdi-shape-outline" hint="বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা" persistent-hint></v-select>
+                        <input type="hidden" name="group" :value="selGroup || ''">
+                    </v-col>
+                    <v-col cols="12" md="4"><ems-select name="status" label="অবস্থা" :items="statusItems" :value='{{ student.status|tojson }}' required></ems-select></v-col>
+                    <v-col cols="12" md="6">
+                        <v-select v-model="selSection" :items="(sectionMap[selClass] || []).map(function (n) { return { title: 'শাখা ' + n, value: n }; })"
+                                  label="শাখা" prepend-inner-icon="mdi-shape-plus-outline" clearable
+                                  :disabled="!(sectionMap[selClass] || []).length"
+                                  :hint="(sectionMap[selClass] || []).length ? 'শিক্ষার্থীর শাখা নির্বাচন করুন' : 'এই শ্রেণিতে কোনো শাখা নেই (বিষয় পাতা থেকে শাখা যোগ করুন)'" persistent-hint></v-select>
+                        <input type="hidden" name="section" :value="selSection || ''">
+                    </v-col>
+                    <v-col cols="12" md="6">
+                        <v-select v-model="selOptional" :items="(optionalMap[selClass] || []).map(function (n) { return { title: n, value: n }; })"
+                                  label="ঐচ্ছিক বিষয়" prepend-inner-icon="mdi-book-plus-outline" clearable
+                                  :disabled="!(optionalMap[selClass] || []).length"
+                                  :hint="(optionalMap[selClass] || []).length ? 'এই শিক্ষার্থী যে ঐচ্ছিক বিষয়টি নিয়েছে তা নির্বাচন করুন' : 'এই শ্রেণিতে কোনো ঐচ্ছিক বিষয় নেই (বিষয় পাতা থেকে ঠিক করুন)'" persistent-hint></v-select>
+                        <input type="hidden" name="optional_subject" :value="selOptional || ''">
+                    </v-col>
+                    <v-col v-for="(names, alt) in (altMap[selClass] || {})" :key="alt" cols="12" md="6">
+                        <v-select v-model="selAlt[alt]" :items="names.map(function (n) { return { title: n, value: n }; })"
+                                  :label="'আবশ্যিক বিষয় (' + alt + ')'" prepend-inner-icon="mdi-swap-horizontal" clearable
+                                  hint="যেটি বাছা হবে সেটি আবশ্যিক, অন্যটি নিজে থেকেই ৪র্থ বিষয় হবে (না বাছলে প্রথমটি আবশ্যিক)" persistent-hint></v-select>
+                        <input type="hidden" :name="'alt_' + alt" :value="selAlt[alt] || ''">
+                    </v-col>
+                </v-row>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn href="/admin/students" variant="text">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-content-save-outline">তথ্য হালনাগাদ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</div>
+{% endblock %}

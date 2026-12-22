@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pager %}
+{% block title %}শিক্ষার্থী | OrbitEms{% endblock %}
+{% block scripts %}
+<script>
+window.EMS_PAGE = function () {
+    var classes = [{% for c in all_classes %}{{ c|tojson }}{% if not loop.last %},{% endif %}{% endfor %}];
+    var groupClasses = {{ group_classes|tojson }};
+    var sectionMap = {{ section_map|tojson }};
+    var divisions = [{ title: 'বিজ্ঞান', value: 'Science' }, { title: 'মানবিক', value: 'Arts' }, { title: 'ব্যবসায় শিক্ষা', value: 'Commerce' }];
+    var fClass = Vue.ref({{ (selected_class or '')|tojson }});
+    var fGroup = Vue.ref({{ (selected_group or '')|tojson }});
+    var fSection = Vue.ref({{ (selected_section or '')|tojson }});
+    var newClass = Vue.ref('');
+    var newGroup = Vue.ref('');
+    function sectionsFor(c) {
+        if (c) { return sectionMap[c] || []; }
+        var all = [];
+        Object.keys(sectionMap).forEach(function (k) { (sectionMap[k] || []).forEach(function (x) { if (all.indexOf(x) < 0) { all.push(x); } }); });
+        return all.sort();
+    }
+    return {
+        filterClassItems: [{ title: 'সব শ্রেণি', value: '' }].concat(classes.map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; })),
+        classItems: classes.map(function (c) { return { title: 'শ্রেণি ' + c, value: c }; }),
+        divisions: divisions,
+        filterDivisionItems: [{ title: 'সব বিভাগ', value: '' }].concat(divisions),
+        fClass: fClass, fGroup: fGroup, fSection: fSection, newClass: newClass, newGroup: newGroup,
+        hasGroup: function (c) { return groupClasses.indexOf(c) > -1; },
+        showDivisionFilter: function () { return !fClass.value || groupClasses.indexOf(fClass.value) > -1; },
+        filterSectionItems: function () {
+            return [{ title: 'সব শাখা', value: '' }].concat(sectionsFor(fClass.value).map(function (x) { return { title: 'শাখা ' + x, value: x }; }));
+        },
+        onFilterClass: function () { fSection.value = ''; if (fClass.value && groupClasses.indexOf(fClass.value) < 0) { fGroup.value = ''; } },
+        examScopeItems: [{ title: 'সার্বজনীন (সব শ্রেণি)', value: 'Universal' }].concat(classes.map(function (c) { return { title: 'শুধু শ্রেণি ' + c, value: c }; }))
+    };
+};
+</script>
+{% endblock %}
+{% block content %}
+{% set status_bn = {'Active': 'সক্রিয়', 'Inactive': 'নিষ্ক্রিয়'} %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">শিক্ষার্থী</h1>
+        <p class="page-sub">শিক্ষার্থীদের তথ্য খুঁজুন এবং দেখুন</p>
+    </div>
+    <div class="page-actions">
+        <v-btn variant="tonal" color="primary" prepend-icon="mdi-clipboard-text-outline" @click="dialogs.exam = true">পরীক্ষা নিবন্ধন</v-btn>
+        <v-btn variant="flat" color="primary" prepend-icon="mdi-account-plus-outline" @click="dialogs.student = true">শিক্ষার্থী যোগ করুন</v-btn>
+    </div>
+</div>
+
+{% if not all_classes %}
+<v-alert type="warning" variant="tonal" class="mb-4">
+    ডাটাবেসে এখনো কোনো শ্রেণি বা বিষয় নেই। সেগুলো লোড করতে <code>python manage.py seed</code> চালান।
+</v-alert>
+{% endif %}
+
+<!-- অনুসন্ধান ও ফিল্টার -->
+<v-card class="mb-6">
+    <div class="card-head"><h2><v-icon icon="mdi-magnify" color="primary"></v-icon> শিক্ষার্থী খুঁজুন</h2></div>
+    <form method="GET" action="/admin/students" class="pa-5">
+        <v-row align="center">
+            <v-col cols="12" md="4">
+                <v-text-field name="q" label="অনুসন্ধান" placeholder="শিক্ষার্থী আইডি, নাম বা ফোন" model-value="{{ search_query or '' }}" prepend-inner-icon="mdi-magnify" clearable></v-text-field>
+            </v-col>
+            <v-col cols="12" sm="4" md="2">
+                <v-select v-model="fClass" :items="filterClassItems" label="শ্রেণি" prepend-inner-icon="mdi-filter-variant" @update:model-value="onFilterClass"></v-select>
+                <input type="hidden" name="class_name" :value="fClass || ''">
+            </v-col>
+            <v-col cols="12" sm="4" md="2" v-if="showDivisionFilter()">
+                <v-select v-model="fGroup" :items="filterDivisionItems" label="বিভাগ" prepend-inner-icon="mdi-shape-outline"></v-select>
+                <input type="hidden" name="group" :value="fGroup || ''">
+            </v-col>
+            <v-col cols="12" sm="4" md="2">
+                <v-select v-model="fSection" :items="filterSectionItems()" label="শাখা" prepend-inner-icon="mdi-shape-plus-outline" :disabled="filterSectionItems().length < 2"></v-select>
+                <input type="hidden" name="section" :value="fSection || ''">
+            </v-col>
+            <v-col cols="6" md="1"><v-btn type="submit" color="primary" variant="flat" block size="large" prepend-icon="mdi-magnify">খুঁজুন</v-btn></v-col>
+            <v-col cols="6" md="1"><v-btn href="/admin/students?show_all=1" variant="outlined" block size="large">সব</v-btn></v-col>
+        </v-row>
+        <p class="page-sub mt-2">বিভাগ (বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা) বাছলে ওই বিভাগের সব শাখার শিক্ষার্থী একসাথে আসবে; শাখাও বাছলে শুধু সেই শাখার।</p>
+    </form>
+</v-card>
+
+{% if is_searched %}
+    {% if students %}
+    <v-card>
+        <div class="card-head">
+            <h2><v-icon icon="mdi-account-multiple-outline" color="primary"></v-icon> ফলাফল</h2>
+            <div class="d-flex flex-wrap align-center ga-2">
+                {% if selected_class or selected_group or selected_section %}
+                <v-btn href="/admin/admit-cards?{{ print_query }}" target="_blank" size="small" variant="tonal" color="primary" prepend-icon="mdi-card-account-details-outline">এই তালিকার প্রবেশপত্র প্রিন্ট</v-btn>
+                <v-btn href="/admin/results?{{ print_query }}" size="small" variant="tonal" color="primary" prepend-icon="mdi-file-chart-outline">ফলাফল ও মার্কশিট</v-btn>
+                {% endif %}
+                <v-chip label size="small" variant="tonal">মোট {{ pager.total if pager else students|length }} জন শিক্ষার্থী</v-chip>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="ems-table">
+                <thead>
+                    <tr>
+                        <th>শিক্ষার্থী আইডি</th>
+                        <th>নাম</th>
+                        <th>শ্রেণি</th>
+                        <th>বিভাগ</th>
+                        <th>শাখা</th>
+                        <th>অবস্থা</th>
+                        <th class="right">কার্যক্রম</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for std in students %}
+                    <tr>
+                        <td class="strong" v-pre>{{ std.student_id }}</td>
+                        <td v-pre>{{ std.name }}</td>
+                        <td>শ্রেণি <span v-pre>{{ std.current_class }}</span></td>
+                        <td>{{ group_label(std.group) or '—' }}</td>
+                        <td v-pre>{{ std.section or '—' }}</td>
+                        <td><v-chip size="small" label variant="tonal" color="{{ 'success' if std.status == 'Active' else 'secondary' }}"><span>{{ status_bn.get(std.status, std.status) }}</span></v-chip></td>
+                        <td class="right">
+                            <span class="row-actions">
+                                <v-btn href="/admin/student/view/{{ std.student_id }}" icon="mdi-eye-outline" variant="text" size="small" aria-label="প্রোফাইল দেখুন"><v-icon icon="mdi-eye-outline"></v-icon><v-tooltip activator="parent" location="top">প্রোফাইল দেখুন</v-tooltip></v-btn>
+                                <v-btn href="/admin/admit-card/{{ std.student_id }}" target="_blank" icon="mdi-card-account-details-outline" variant="text" size="small" aria-label="প্রবেশপত্র"><v-icon icon="mdi-card-account-details-outline"></v-icon><v-tooltip activator="parent" location="top">প্রবেশপত্র</v-tooltip></v-btn>
+                                <v-btn href="/admin/student/edit/{{ std.student_id }}" icon="mdi-pencil-outline" variant="text" size="small" aria-label="সম্পাদনা"><v-icon icon="mdi-pencil-outline"></v-icon><v-tooltip activator="parent" location="top">সম্পাদনা</v-tooltip></v-btn>
+                                <form method="POST" action="/admin/student/delete/{{ std.student_id }}" @submit='askConfirm($event, {{ (std.student_id ~ " এবং তার সব ফলাফল মুছে ফেলবেন? এটি আর ফেরানো যাবে না।")|tojson }})'>
+                                    {{ csrf }}
+                                    <v-btn type="submit" icon="mdi-delete-outline" variant="text" size="small" color="error" aria-label="মুছুন"><v-icon icon="mdi-delete-outline"></v-icon><v-tooltip activator="parent" location="top">মুছুন</v-tooltip></v-btn>
+                                </form>
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {{ render_pager(pager) }}
+    </v-card>
+    {% else %}
+    <v-card>
+        <div class="empty-state">
+            <v-icon icon="mdi-account-search-outline" size="44"></v-icon>
+            <h3>কোনো শিক্ষার্থী পাওয়া যায়নি</h3>
+            <p>আপনার অনুসন্ধানের সাথে মিলে এমন কোনো রেকর্ড নেই। অন্য শব্দ বা অন্য শ্রেণি দিয়ে চেষ্টা করুন।</p>
+        </div>
+    </v-card>
+    {% endif %}
+{% else %}
+<v-card>
+    <div class="empty-state">
+        <v-icon icon="mdi-database-search-outline" size="44"></v-icon>
+        <h3>শিক্ষার্থীর তথ্য দেখতে অনুসন্ধান করুন</h3>
+        <p>উপরের অনুসন্ধান বক্স বা শ্রেণি ফিল্টার ব্যবহার করুন, অথবা &ldquo;সব দেখুন&rdquo; চাপুন।</p>
+    </div>
+</v-card>
+{% endif %}
+
+<!-- ডায়ালগ: পরীক্ষার নাম নিবন্ধন -->
+<v-dialog v-model="dialogs.exam" max-width="520" persistent>
+    <v-card>
+        <form method="POST" action="/admin/exams">
+            {{ csrf }}
+            <div class="card-head">
+                <h2><v-icon icon="mdi-clipboard-text-outline" color="primary"></v-icon> পরীক্ষার নাম নিবন্ধন</h2>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="বন্ধ করুন" @click="dialogs.exam = false"></v-btn>
+            </div>
+            <div class="pa-6">
+                <v-row dense>
+                    <v-col cols="12"><v-text-field name="title" label="পরীক্ষার নাম" placeholder="যেমন: বার্ষিক পরীক্ষা {{ current_year + 1 }}" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field type="number" name="year" label="শিক্ষাবর্ষ" model-value="{{ current_year }}" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><ems-select name="target_class" label="শ্রেণির পরিধি" :items="examScopeItems" value="Universal" required></ems-select></v-col>
+                </v-row>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn variant="text" @click="dialogs.exam = false">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-content-save-outline">পরীক্ষার নাম সংরক্ষণ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</v-dialog>
+
+<!-- ডায়ালগ: শিক্ষার্থী যোগ -->
+<v-dialog v-model="dialogs.student" max-width="640" persistent>
+    <v-card>
+        <form method="POST" action="/admin/students">
+            {{ csrf }}
+            <input type="hidden" name="add_student" value="1">
+            <div class="card-head">
+                <h2><v-icon icon="mdi-account-plus-outline" color="primary"></v-icon> শিক্ষার্থীর রেকর্ড যোগ করুন</h2>
+                <v-btn icon="mdi-close" variant="text" size="small" aria-label="বন্ধ করুন" @click="dialogs.student = false"></v-btn>
+            </div>
+            <div class="pa-6">
+                <v-row dense>
+                    <v-col cols="12" sm="6"><v-text-field name="name" label="পূর্ণ নাম" prepend-inner-icon="mdi-account-outline" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field type="password" name="password" label="অ্যাকাউন্টের পাসওয়ার্ড" minlength="6" prepend-inner-icon="mdi-lock-outline" autocomplete="new-password" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field name="phone" label="ফোন নম্বর" prepend-inner-icon="mdi-phone-outline" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field type="date" name="dob" label="জন্ম তারিখ" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field name="father_name" label="পিতার নাম" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6"><v-text-field name="mother_name" label="মাতার নাম" required></v-text-field></v-col>
+                    <v-col cols="12" sm="6">
+                        <v-select v-model="newClass" :items="classItems" label="শ্রেণি" prepend-inner-icon="mdi-google-classroom" @update:model-value="newGroup = ''"></v-select>
+                        <input type="hidden" name="current_class" :value="newClass || ''">
+                    </v-col>
+                    <v-col cols="12" sm="6" v-if="hasGroup(newClass)">
+                        <v-select v-model="newGroup" :items="divisions" label="বিভাগ" prepend-inner-icon="mdi-shape-outline" hint="৯ম–১২শ শ্রেণির জন্য আবশ্যক" persistent-hint></v-select>
+                        <input type="hidden" name="group" :value="newGroup || ''">
+                    </v-col>
+                </v-row>
+            </div>
+            <v-divider></v-divider>
+            <div class="d-flex justify-end ga-2 pa-4">
+                <v-btn variant="text" @click="dialogs.student = false">বাতিল</v-btn>
+                <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-content-save-outline">শিক্ষার্থী সংরক্ষণ করুন</v-btn>
+            </div>
+        </form>
+    </v-card>
+</v-dialog>
+{% endblock %}

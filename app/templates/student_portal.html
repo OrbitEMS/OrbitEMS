@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}আমার ফলাফল | OrbitEms{% endblock %}
+{% block content %}
+{% from "_macros.html" import exam_results %}
+<div style="max-width: 1000px; margin: 0 auto;">
+
+    <v-card class="pa-6 mb-6">
+        <div class="d-flex flex-wrap align-center ga-4">
+            <v-avatar color="primary" variant="tonal" size="64"><v-icon icon="mdi-account-school-outline" size="34"></v-icon></v-avatar>
+            <div>
+                <h1 class="page-title text-uppercase" v-pre>{{ student.name }}</h1>
+                <div class="d-flex flex-wrap ga-2 mt-2">
+                    <v-chip label size="small" color="primary" variant="tonal" prepend-icon="mdi-identifier"><span v-pre>{{ student.student_id }}</span></v-chip>
+                    <v-chip label size="small" variant="tonal" prepend-icon="mdi-google-classroom">শ্রেণি <span v-pre>{{ student.current_class }}</span></v-chip>
+                    <v-chip label size="small" variant="tonal" prepend-icon="mdi-shape-outline"><span v-pre>{{ student.group }}</span></v-chip>
+                    {% if student.section %}<v-chip label size="small" variant="tonal" prepend-icon="mdi-shape-plus-outline">শাখা <span v-pre>{{ student.section }}</span></v-chip>{% endif %}
+                </div>
+            </div>
+        </div>
+    </v-card>
+
+    <h2 class="section-title"><v-icon icon="mdi-chart-box-outline" color="primary"></v-icon> একাডেমিক ফলাফল</h2>
+    {% for w in waiting %}
+    <v-alert type="info" variant="tonal" icon="mdi-clock-outline" class="mb-4"><strong v-pre>{{ w.title }}</strong> &mdash; {{ w.text }}</v-alert>
+    {% endfor %}
+    {{ exam_results(exam_history, "এখনো কোনো পরীক্ষার ফলাফল প্রকাশ করা হয়নি।", "/student/result-sheet") }}
+
+</div>
+{% endblock %}
